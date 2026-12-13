@@ -32,15 +32,16 @@ BormLangHighlighterTest >> parserClass [
 { #category : 'tests' }
 BormLangHighlighterTest >> testHighlightActivityStartAndActivity [
 
-	| nameColor |
-	nameColor := Color green muchDarker darker.
+	| keywordColor nameColor |
+	keywordColor := self parserInstance keywordColor.
+	nameColor := self parserInstance nameColor.
 	self parse: 'activity' rule: #activityStart.
 	self assert: result key inputValue equals: 'activity'.
-	self assert: result value equals: Color purple.
+	self assert: result value equals: keywordColor.
 
 	self parse: 'activity "Process Order"' rule: #activity.
 	self assert: result first key inputValue equals: 'activity'.
-	self assert: result first value equals: Color purple.
+	self assert: result first value equals: keywordColor.
 	self assert: result third key key inputValue equals: '"Process Order"'.
 	self assert: result third key value equals: nameColor.
 
@@ -51,10 +52,44 @@ BormLangHighlighterTest >> testHighlightActivityStartAndActivity [
 ]
 
 { #category : 'tests' }
+BormLangHighlighterTest >> testHighlightColorsMaintainWcagContrastAcrossLightDarkAndDarkBlueThemes [
+
+	| themes |
+	themes := {
+		          PharoLightTheme new.
+		          PharoDarkTheme new.
+		          DarkBlueTheme new }.
+	themes do: [ :eachUITheme |
+			| highlighter diagramTheme backgroundColor parsed tokenColors |
+			highlighter := BormLangHighlighter new
+				               uiTheme: eachUITheme;
+				               yourself.
+			diagramTheme := OPDiagramTheme forUITheme: eachUITheme.
+			backgroundColor := eachUITheme backgroundColor.
+			parsed := highlighter parse: 'Person "Customer" {
+	initial state "Start"
+	activity "Process"
+}'.
+			self deny: parsed isPetitFailure description: 'Highlighter must parse sample BormLang under every UI theme'.
+			tokenColors := self colorAssociationsFrom: parsed.
+			self denyEmpty: tokenColors.
+			tokenColors do: [ :eachPair |
+					| contrast message |
+					contrast := diagramTheme contrastRatioBetween: eachPair value and: backgroundColor.
+					message := String streamContents: [ :stream |
+							           stream nextPutAll: eachPair key.
+							           stream nextPutAll: ' highlight color must have >= 4.5 contrast on '.
+							           stream nextPutAll: eachUITheme class name ].
+					self assert: contrast >= 4.5 description: message ] ]
+]
+
+{ #category : 'tests' }
 BormLangHighlighterTest >> testHighlightFullDiagramAndInvalidInput [
 
-	| diagramSource tokenColors nameColor directResult directFailure |
-	nameColor := Color green muchDarker darker.
+	| diagramSource tokenColors participantTypeColor keywordColor nameColor directResult directFailure |
+	participantTypeColor := self parserInstance participantTypeColor.
+	keywordColor := self parserInstance keywordColor.
+	nameColor := self parserInstance nameColor.
 	diagramSource := 'Person "Customer" {
 	initial state "Start"
 		go to "req" if "ready"
@@ -72,12 +107,12 @@ System "Operator" {
 	self parse: diagramSource.
 	tokenColors := self colorAssociationsFrom: result.
 	self assertCollection: tokenColors includesAll: {
-			('Person' -> Color blue).
-			('System' -> Color blue).
-			('initial' -> Color purple).
-			('state' -> Color purple).
-			('final' -> Color purple).
-			('activity' -> Color purple).
+			('Person' -> participantTypeColor).
+			('System' -> participantTypeColor).
+			('initial' -> keywordColor).
+			('state' -> keywordColor).
+			('final' -> keywordColor).
+			('activity' -> keywordColor).
 			('"Customer"' -> nameColor).
 			('"Request"' -> nameColor).
 			('"req"' -> nameColor).
@@ -101,7 +136,7 @@ System "Operator" {
 BormLangHighlighterTest >> testHighlightNameAndNamePair [
 
 	| expectedColor |
-	expectedColor := Color green muchDarker darker.
+	expectedColor := self parserInstance nameColor.
 	self parse: '"Customer Name"' rule: #name.
 	self assert: result key class identicalTo: PPToken.
 	self assert: result key inputValue equals: '"Customer Name"'.
@@ -119,11 +154,13 @@ BormLangHighlighterTest >> testHighlightNameAndNamePair [
 { #category : 'tests' }
 BormLangHighlighterTest >> testHighlightParticipantTypes [
 
+	| expectedColor |
+	expectedColor := self parserInstance participantTypeColor.
 	#( 'Person' 'Organization' 'System' ) do: [ :typeName |
 			self parse: typeName rule: #participantType.
 			self assert: result key class identicalTo: PPToken.
 			self assert: result key inputValue equals: typeName.
-			self assert: result value equals: Color blue ].
+			self assert: result value equals: expectedColor ].
 
 	self fail: 'Robot' rule: #participantType
 ]
@@ -131,33 +168,34 @@ BormLangHighlighterTest >> testHighlightParticipantTypes [
 { #category : 'tests' }
 BormLangHighlighterTest >> testHighlightStateTypeAndStateVariants [
 
-	| nameColor |
-	nameColor := Color green muchDarker darker.
+	| keywordColor nameColor |
+	keywordColor := self parserInstance keywordColor.
+	nameColor := self parserInstance nameColor.
 	#( 'initial' 'final' 'initial and final' ) do: [ :qualifier |
 			self parse: qualifier rule: #stateType.
 			self assert: result key inputValue equals: qualifier.
-			self assert: result value equals: Color purple ].
+			self assert: result value equals: keywordColor ].
 
 	self parse: 'state "Waiting"' rule: #state.
 	self assert: result first identicalTo: nil.
 	self assert: result second key inputValue equals: 'state'.
-	self assert: result second value equals: Color purple.
+	self assert: result second value equals: keywordColor.
 	self assert: result third key key inputValue equals: '"Waiting"'.
 	self assert: result third key value equals: nameColor.
 
 	self parse: 'initial state "Start"' rule: #state.
 	self assert: result first first key inputValue equals: 'initial'.
-	self assert: result first first value equals: Color purple.
+	self assert: result first first value equals: keywordColor.
 	self assert: result second key inputValue equals: 'state'.
-	self assert: result second value equals: Color purple.
+	self assert: result second value equals: keywordColor.
 
 	self parse: 'final state "Done"' rule: #state.
 	self assert: result first first key inputValue equals: 'final'.
-	self assert: result first first value equals: Color purple.
+	self assert: result first first value equals: keywordColor.
 
 	self parse: 'initial and final state "Single" as "only"' rule: #state.
 	self assert: result first first key inputValue equals: 'initial and final'.
-	self assert: result first first value equals: Color purple.
+	self assert: result first first value equals: keywordColor.
 	self assert: result third key key inputValue equals: '"Single"'.
 	self assert: result third value key inputValue equals: '"only"'
 ]

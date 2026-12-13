@@ -4,6 +4,9 @@ I am a utility factory that creates and styles basic Roassal shapes (such as col
 Class {
 	#name : 'BormShapesFactory',
 	#superclass : 'Object',
+	#instVars : [
+		'themeBlock'
+	],
 	#category : 'OpenPonk-BormEditor-DiagramElements',
 	#package : 'OpenPonk-BormEditor',
 	#tag : 'DiagramElements'
@@ -11,12 +14,20 @@ Class {
 
 { #category : 'accessing' }
 BormShapesFactory >> backgroundColor [
-	^ Color white
+
+	^ self diagramTheme surfaceColor
 ]
 
 { #category : 'accessing' }
 BormShapesFactory >> borderColor [
-	^ Color black
+
+	^ self diagramTheme inkColor
+]
+
+{ #category : 'accessing' }
+BormShapesFactory >> diagramTheme [
+
+	^ themeBlock ifNil: [ OPDiagramTheme current ] ifNotNil: [ themeBlock value ]
 ]
 
 { #category : 'instance creation' }
@@ -36,4 +47,10 @@ BormShapesFactory >> newRoundedBox [
 		  borderColor: self borderColor;
 		  cornerRadius: 20;
 		  yourself
+]
+
+{ #category : 'accessing' }
+BormShapesFactory >> themeBlock: aBlock [
+
+	themeBlock := aBlock
 ]

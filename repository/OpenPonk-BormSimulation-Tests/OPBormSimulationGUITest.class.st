@@ -117,6 +117,8 @@ OPBormSimulationGUITest >> setUp [
 OPBormSimulationGUITest >> tearDown [
 
 	(simulationGui isNotNil and: [ simulationGui isOpen ]) ifTrue: [ simulationGui close ].
+	diagramController ifNotNil: [
+		diagramController canvasPresenter ifNotNil: [ :canvasPresenter | OPDiagramTheme announcer unsubscribe: canvasPresenter ] ].
 	OPSimulationRegistry default closeAll.
 	self currentWorld submorphs
 		select: [ :eachMorph | eachMorph isSystemWindow and: [ (openWindowsBefore includes: eachMorph) not ] ]
@@ -175,24 +177,30 @@ OPBormSimulationGUITest >> testButtonItemsAndDeterministicActions [
 { #category : 'tests' }
 OPBormSimulationGUITest >> testClosedAndUnopenedGuiActionsAndVisualUpdatesAreSafe [
 
-	| unopenedGui |
+	| unopenedGui guiWithoutDiagram |
 	unopenedGui := OPBormSimulationGUI new.
+	self assert: unopenedGui diagramTheme equals: OPDiagramTheme current.
 	unopenedGui stepAll.
 	unopenedGui updateSimulationVisuals.
 	unopenedGui handleSimulatorStepped: (OPSimulatorStepped simulator: nil transfers: #(  )).
 	self deny: unopenedGui isOpen description: 'Unopened BORM simulation GUI must remain closed after no-op actions'.
 	self
 		deny: unopenedGui isConfigurationVisible
-		description: 'No-op actions on unopened BORM simulation GUI must not open configuration sidebar'
+		description: 'No-op actions on unopened BORM simulation GUI must not open configuration sidebar'.
+
+	guiWithoutDiagram := OPBormSimulationGUI new.
+	guiWithoutDiagram instVarNamed: #diagramController put: OPBormDiagramController new.
+	self assert: guiWithoutDiagram diagramTheme equals: OPDiagramTheme current
 ]
 
 { #category : 'tests' }
 OPBormSimulationGUITest >> testConstraintsSidebarTogglesDisplaysEmptyStateAndUpdatesLiveHighlights [
 
-	| constraintsButton waitingController checkboxes emptyModel emptyProject emptyDiagram emptyProjectController emptyController emptyGui |
+	| constraintsButton waitingController checkboxes emptyModel emptyProject emptyDiagram emptyProjectController emptyController emptyGui theme |
 	diagramController showAllElements.
 	waitingController := diagramController controllerForModel: model @ 'ParticipantA::Waiting'.
 	simulationGui := OPBormSimulationGUI diagramController: diagramController.
+	theme := simulationGui diagramTheme.
 	self deny: simulationGui isConfigurationVisible description: 'Constraints sidebar must start collapsed'.
 	self assert: simulationGui layout class identicalTo: SpBoxLayout.
 
@@ -208,10 +216,10 @@ OPBormSimulationGUITest >> testConstraintsSidebarTogglesDisplaysEmptyStateAndUpd
 	simulationGui diagramSimulator
 		step;
 		step.
-	self assert: waitingController roassalShape color equals: Color lightOrange lighter.
+	self assert: waitingController roassalShape color equals: (theme adaptFillColor: Color lightOrange lighter).
 
 	checkboxes do: [ :eachCheckbox | eachCheckbox state: true ].
-	self assert: waitingController roassalShape color equals: Color green.
+	self assert: waitingController roassalShape color equals: (theme adaptFillColor: Color green).
 
 	constraintsButton performAction.
 	self deny: simulationGui isConfigurationVisible description: 'Clicking Constraints again must collapse sidebar'.
@@ -237,7 +245,9 @@ OPBormSimulationGUITest >> testConstraintsSidebarTogglesDisplaysEmptyStateAndUpd
 		self assert: emptyGui isConfigurationVisible description: 'Sidebar must open cleanly even when diagram has no constraints'.
 		self
 			deny: emptyGui configurationPresenter hasConfigurableItems
-			description: 'Constraint-free diagram must show empty state in sidebar' ] ensure: [ emptyGui close ]
+			description: 'Constraint-free diagram must show empty state in sidebar' ] ensure: [
+			OPDiagramTheme announcer unsubscribe: emptyController canvasPresenter.
+			emptyGui close ]
 ]
 
 { #category : 'tests' }
@@ -284,6 +294,49 @@ OPBormSimulationGUITest >> testSimulationCommandActivationAndExecution [
 		                 detect: [ :eachGui | eachGui isOpen and: [ eachGui diagramController == diagramController ] ]
 		                 ifNone: [ self fail: 'Executing OPBormSimulationCommand must open OPBormSimulationGUI' ].
 	self assert: simulationGui diagramModel identicalTo: model
+]
+
+{ #category : 'tests' }
+OPBormSimulationGUITest >> testSimulationHighlightsAdaptToDarkThemeWithReadableContrast [
+
+	| darkTheme startController activityAController waitingController endController activityBController dataFlowController |
+	darkTheme := OPDiagramTheme dark.
+	OPDiagramTheme use: darkTheme during: [
+			diagramController showAllElements.
+			startController := diagramController controllerForModel: model @ 'ParticipantA::Start'.
+			activityAController := diagramController controllerForModel: model @ 'ParticipantA::ActivityA'.
+			waitingController := diagramController controllerForModel: model @ 'ParticipantA::Waiting'.
+			endController := diagramController controllerForModel: model @ 'ParticipantA::End'.
+			activityBController := diagramController controllerForModel: model @ 'ParticipantB::ActivityB'.
+			dataFlowController := diagramController controllerForModel: dataFlow.
+
+			simulationGui := OPBormSimulationGUI diagramController: diagramController.
+			self assert: startController roassalShape color equals: (darkTheme adaptFillColor: Color green).
+			self
+				assert: (darkTheme contrastRatioBetween: darkTheme textColor and: startController roassalShape color) >= 4.5
+				description: 'Steppable dark highlight must maintain >= 4.5 contrast with textColor'.
+
+			simulationGui diagramSimulator step.
+			self assert: activityAController roassalShape color equals: (darkTheme adaptFillColor: Color green).
+			self assert: dataFlowController roassalShape color equals: (darkTheme adaptFillColor: Color yellow).
+			self assert: activityBController roassalShape color equals: (darkTheme adaptFillColor: Color yellow).
+			self
+				assert: (darkTheme contrastRatioBetween: darkTheme textColor and: dataFlowController roassalShape color) >= 4.5
+				description: 'DataFlow dark highlight must maintain >= 4.5 contrast with textColor'.
+
+			simulationGui diagramSimulator step.
+			self assert: waitingController roassalShape color equals: (darkTheme adaptFillColor: Color lightOrange lighter).
+			self
+				assert: (darkTheme contrastRatioBetween: darkTheme textColor and: waitingController roassalShape color) >= 4.5
+				description: 'Waiting dark highlight must maintain >= 4.5 contrast with textColor'.
+
+			(simulationGui diagramSimulator simulatorOf: constraintA) value: true.
+			(simulationGui diagramSimulator simulatorOf: constraintB) value: true.
+			simulationGui diagramSimulator step.
+			self assert: endController roassalShape color equals: (darkTheme adaptFillColor: Color pink).
+			self
+				assert: (darkTheme contrastRatioBetween: darkTheme textColor and: endController roassalShape color) >= 4.5
+				description: 'Final dark highlight must maintain >= 4.5 contrast with textColor' ]
 ]
 
 { #category : 'tests' }
@@ -484,7 +537,7 @@ OPBormSimulationGUITest >> testUpdateSimulationVisualsIgnoresHiddenAndUnrendered
 { #category : 'tests' }
 OPBormSimulationGUITest >> testUpdateSimulationVisualsPreservesCustomColorsAndRestoresOnResetReloadAndClose [
 
-	| startController activityAController waitingController endController altEndController activityBController bEndController dataFlowController customStartColor customDataFlowColor |
+	| startController activityAController waitingController endController altEndController activityBController bEndController dataFlowController customStartColor customDataFlowColor theme |
 	diagramController showAllElements.
 	startController := diagramController controllerForModel: model @ 'ParticipantA::Start'.
 	activityAController := diagramController controllerForModel: model @ 'ParticipantA::ActivityA'.
@@ -501,34 +554,35 @@ OPBormSimulationGUITest >> testUpdateSimulationVisualsPreservesCustomColorsAndRe
 	dataFlowController roassalShape color: customDataFlowColor.
 
 	simulationGui := OPBormSimulationGUI diagramController: diagramController.
-	self assert: startController roassalShape color equals: Color green.
+	theme := simulationGui diagramTheme.
+	self assert: startController roassalShape color equals: (theme adaptFillColor: Color green).
 	self assert: activityAController roassalShape color equals: activityAController diagramElement defaultBackgroundColor.
 	self assert: dataFlowController roassalShape color equals: customDataFlowColor.
 
 	simulationGui diagramSimulator step.
 	self assert: startController roassalShape color equals: customStartColor.
-	self assert: activityAController roassalShape color equals: Color green.
-	self assert: dataFlowController roassalShape color equals: Color yellow.
-	self assert: activityBController roassalShape color equals: Color yellow.
+	self assert: activityAController roassalShape color equals: (theme adaptFillColor: Color green).
+	self assert: dataFlowController roassalShape color equals: (theme adaptFillColor: Color yellow).
+	self assert: activityBController roassalShape color equals: (theme adaptFillColor: Color yellow).
 
 	simulationGui diagramSimulator step.
 	self assert: dataFlowController roassalShape color equals: customDataFlowColor.
-	self assert: waitingController roassalShape color equals: Color lightOrange lighter.
-	self assert: activityBController roassalShape color equals: Color green.
+	self assert: waitingController roassalShape color equals: (theme adaptFillColor: Color lightOrange lighter).
+	self assert: activityBController roassalShape color equals: (theme adaptFillColor: Color green).
 
 	(simulationGui diagramSimulator simulatorOf: constraintA) value: true.
 	(simulationGui diagramSimulator simulatorOf: constraintB) value: true.
 	simulationGui diagramSimulator step.
-	self assert: endController roassalShape color equals: Color pink.
-	self assert: altEndController roassalShape color equals: Color pink.
-	self assert: bEndController roassalShape color equals: Color pink.
+	self assert: endController roassalShape color equals: (theme adaptFillColor: Color pink).
+	self assert: altEndController roassalShape color equals: (theme adaptFillColor: Color pink).
+	self assert: bEndController roassalShape color equals: (theme adaptFillColor: Color pink).
 
 	simulationGui session reset.
 	self assert: endController roassalShape color equals: endController diagramElement defaultBackgroundColor.
-	self assert: startController roassalShape color equals: Color green.
+	self assert: startController roassalShape color equals: (theme adaptFillColor: Color green).
 
 	simulationGui reloadController.
-	self assert: startController roassalShape color equals: Color green.
+	self assert: startController roassalShape color equals: (theme adaptFillColor: Color green).
 	self assert: dataFlowController roassalShape color equals: customDataFlowColor.
 
 	simulationGui close.

@@ -36,6 +36,13 @@ OPBormSimulationGUI >> buttonItems [
 		  (self newConfigureButtonLabeled: 'Constraints' help: 'Toggle constraint conditions sidebar') }
 ]
 
+{ #category : 'accessing' }
+OPBormSimulationGUI >> diagramTheme [
+
+	diagramController ifNil: [ ^ OPDiagramTheme current ].
+	^ diagramController diagramElement ifExists: [ :diagram | diagram diagramTheme ] else: [ OPDiagramTheme current ]
+]
+
 { #category : 'private - updating' }
 OPBormSimulationGUI >> handleConstraintChanged: aConstraintSimulator [
 
@@ -82,21 +89,23 @@ OPBormSimulationGUI >> hasConfiguration [
 { #category : 'private - updating' }
 OPBormSimulationGUI >> highlightColorForElement: anElement [
 
-	anElement isSteppable ifTrue: [ ^ Color green ].
+	anElement isSteppable ifTrue: [ ^ self diagramTheme adaptFillColor: Color green ].
 	anElement tokenCount > 0 ifFalse: [ ^ nil ].
-	(anElement outgoing isEmpty and: [ anElement inputCondition ]) ifTrue: [ ^ Color pink ].
-	^ Color lightOrange lighter
+	(anElement outgoing isEmpty and: [ anElement inputCondition ]) ifTrue: [ ^ self diagramTheme adaptFillColor: Color pink ].
+	^ self diagramTheme adaptFillColor: Color lightOrange lighter
 ]
 
 { #category : 'private - updating' }
 OPBormSimulationGUI >> highlightDataFlowsFor: anElementSimulator [
 
+	| dataFlowColor |
+	dataFlowColor := self diagramTheme adaptFillColor: Color yellow.
 	anElementSimulator outgoing
 		select: [ :eachEdge | eachEdge isKindOf: OPBormCommunicationSimulator ]
 		thenDo: [ :eachCommunication |
 				eachCommunication model dataFlows ifNotEmpty: [ :dataFlows |
-						highlighter highlightFillOfModel: eachCommunication target model color: Color yellow.
-						dataFlows do: [ :eachDataFlow | highlighter highlightFillOfModel: eachDataFlow color: Color yellow ] ] ]
+						highlighter highlightFillOfModel: eachCommunication target model color: dataFlowColor.
+						dataFlows do: [ :eachDataFlow | highlighter highlightFillOfModel: eachDataFlow color: dataFlowColor ] ] ]
 ]
 
 { #category : 'initialization' }

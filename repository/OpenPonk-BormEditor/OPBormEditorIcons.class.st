@@ -12,7 +12,7 @@ Class {
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> activity16Icon [
 
-	^ Form fromBinaryStream: self activity16IconContents base64Decoded asByteArray readStream
+	^ self iconAt: #activity16Icon fromContents: self activity16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -41,7 +41,7 @@ GwAAAABJRU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> bormSystemIcon [
 
-	^ Form fromBinaryStream: self bormSystemIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #bormSystemIcon fromContents: self bormSystemIconContents
 ]
 
 { #category : 'private - contents' }
@@ -82,7 +82,7 @@ TCJVRzSeXC/HdvFfK+HXOcgyrTIAAAAASUVORK5CYII='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> communication16Icon [
 
-	^ Form fromBinaryStream: self communication16IconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #communication16Icon fromContents: self communication16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -103,7 +103,7 @@ nhcaAyKHwwHP80JhQH4B0XFwur8ipyMAAAAASUVORK5CYII='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> constraint16Icon [
 
-	^ Form fromBinaryStream: self constraint16IconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #constraint16Icon fromContents: self constraint16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -123,7 +123,7 @@ qlDXddsLgoBfctCfQrEb8q0AAAAASUVORK5CYII='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> dataFlow16Icon [
 
-	^ Form fromBinaryStream: self dataFlow16IconContents base64Decoded asByteArray readStream
+	^ self iconAt: #dataFlow16Icon fromContents: self dataFlow16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -148,7 +148,7 @@ Ka7r3jXR4/E8ansS8Jz8BhxTJrrtOHjNAAAAAElFTkSuQmCC'
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> dataFlowLeftIcon [
 
-	^ Form fromBinaryStream: self dataFlowLeftIconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #dataFlowLeftIcon fromContents: self dataFlowLeftIconContents
 ]
 
 { #category : 'private - contents' }
@@ -174,7 +174,7 @@ QmCC'
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> dataFlowRightIcon [
 
-	^ Form fromBinaryStream: self dataFlowRightIconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #dataFlowRightIcon fromContents: self dataFlowRightIconContents
 ]
 
 { #category : 'private - contents' }
@@ -200,7 +200,7 @@ VquFWq2GQqHADw8P+Pz8hMvlgqIocLvdNEgC39zccLFYhCzLmJmZIZvNBiLqK4H/AGLEf54Z
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> initialIcon [
 
-	^ Form fromBinaryStream: self initialIconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #initialIcon fromContents: self initialIconContents
 ]
 
 { #category : 'private - contents' }
@@ -227,7 +227,7 @@ k1KpFCYnJ1FfX4+uri5UV1dfGcrnD/XhNjfKnXGJAAAAAElFTkSuQmCC'
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> oRModel16Icon [
 
-	^ Form fromBinaryStream: self oRModel16IconContents base64Decoded asByteArray readStream
+	^ self iconAt: #oRModel16Icon fromContents: self oRModel16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -253,7 +253,7 @@ IO3A/Ow2eSfKEUKkdk6nk/r6emG32/kLTPUPZfrsIJ8AAAAASUVORK5CYII='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> organizationIcon [
 
-	^ Form fromBinaryStream: self organizationIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #organizationIcon fromContents: self organizationIconContents
 ]
 
 { #category : 'private - contents' }
@@ -288,7 +288,7 @@ RU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> participant16Icon [
 
-	^ Form fromBinaryStream: self participant16IconContents base64Decoded asByteArray readStream
+	^ self iconAt: #participant16Icon fromContents: self participant16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -316,7 +316,7 @@ N0wymRTRaPRf5v/TPx/rS42dMRyqAAAAAElFTkSuQmCC'
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> personIcon [
 
-	^ Form fromBinaryStream: self personIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #personIcon fromContents: self personIconContents
 ]
 
 { #category : 'private - contents' }
@@ -354,7 +354,7 @@ on4LMDxxUbrMRGEAAAAASUVORK5CYII='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> state16Icon [
 
-	^ Form fromBinaryStream: self state16IconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #state16Icon fromContents: self state16IconContents
 ]
 
 { #category : 'private - contents' }
@@ -382,7 +382,7 @@ RU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> transition16Icon [
 
-	^ Form fromBinaryStream: self transition16IconContents base64Decoded asByteArray readStream
+	^ self darkColoredIconAt: #transition16Icon fromContents: self transition16IconContents
 ]
 
 { #category : 'private - contents' }

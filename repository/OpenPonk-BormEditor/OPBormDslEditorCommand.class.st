@@ -34,7 +34,7 @@ OPBormDslEditorCommand >> defaultMenuItemName [
 OPBormDslEditorCommand >> execute [
 	"Opens the BORM DSL editor on the active domain model."
 
-	^ OPDslEditor new
+	^ (OPDslEditor newApplication: OPApplication current)
 		  parser: BormLangParser new;
 		  exporter: BormLangSerializer new;
 		  highlighter: BormLangHighlighter new;

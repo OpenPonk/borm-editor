@@ -55,10 +55,45 @@ OPDslEditorTest >> tearDown [
 ]
 
 { #category : 'tests' }
+OPDslEditorTest >> testDslEditorUsesOPApplicationAndRefreshesThemeOnWindowLifecycle [
+
+	| command mockEditor mockDiagramController exampleModel commandWindow clonedEditor darkTheme subscriptionsBefore subscriptionsWhileOpen subscriptionsAfter |
+	exampleModel := OPBormExamples exampleDataFlows.
+	mockDiagramController := Mock new.
+	mockDiagramController stub model willReturn: exampleModel.
+	mockEditor := Mock new.
+	mockEditor stub diagramController willReturn: mockDiagramController.
+
+	command := OPBormDslEditorCommand new.
+	command instVarNamed: #editor put: mockEditor.
+	subscriptionsBefore := (OPDiagramTheme announcer subscriptionsForClass: OPDslEditor) size.
+	commandWindow := command execute.
+	[
+		dslEditor := commandWindow presenter.
+		self assert: dslEditor application identicalTo: OPApplication current.
+		clonedEditor := dslEditor newConfiguredEditor.
+		self assert: clonedEditor application identicalTo: dslEditor application.
+		clonedEditor refreshTheme.
+		self assert: clonedEditor editor text equals: ''.
+
+		subscriptionsWhileOpen := (OPDiagramTheme announcer subscriptionsForClass: OPDslEditor) size.
+		self assert: subscriptionsWhileOpen equals: subscriptionsBefore + 1.
+
+		darkTheme := PharoDarkTheme new.
+		dslEditor highlighter uiTheme: darkTheme.
+		OPDiagramTheme announceThemeChanged.
+		self
+			assertCollection: (self colorsAt: 1 in: dslEditor editor text)
+			includesAll: { ((OPDiagramTheme forUITheme: darkTheme) adaptFontColor: Color blue) } ] ensure: [ commandWindow close ].
+
+	subscriptionsAfter := (OPDiagramTheme announcer subscriptionsForClass: OPDslEditor) size.
+	self assert: subscriptionsAfter equals: subscriptionsBefore
+]
+
+{ #category : 'tests' }
 OPDslEditorTest >> testHighlightHandlesNilHighlighterStringsInvalidSyntaxAndNamePairs [
 
-	| sourceText unhighlightedResult highlightedFromString invalidText nameColor |
-	nameColor := Color green muchDarker darker.
+	| sourceText unhighlightedResult highlightedFromString invalidText participantTypeColor keywordColor nameColor |
 	dslEditor := self newConfiguredEditor.
 	sourceText := 'Person "Customer" {
 	activity "Order" as "ord"
@@ -68,15 +103,18 @@ OPDslEditorTest >> testHighlightHandlesNilHighlighterStringsInvalidSyntaxAndName
 	self assertEmpty: (self colorsAt: 1 in: unhighlightedResult).
 
 	dslEditor highlighter: BormLangHighlighter new.
+	participantTypeColor := dslEditor highlighter participantTypeColor.
+	keywordColor := dslEditor highlighter keywordColor.
+	nameColor := dslEditor highlighter nameColor.
 	highlightedFromString := dslEditor highlight: sourceText.
 	self assert: highlightedFromString class identicalTo: Text.
-	self assertCollection: (self colorsAt: 1 in: highlightedFromString) includesAll: { Color blue }.
+	self assertCollection: (self colorsAt: 1 in: highlightedFromString) includesAll: { participantTypeColor }.
 	self
 		assertCollection: (self colorsAt: (sourceText indexOfSubCollection: '"Customer"') in: highlightedFromString)
 		includesAll: { nameColor }.
 	self
 		assertCollection: (self colorsAt: (sourceText indexOfSubCollection: 'activity') in: highlightedFromString)
-		includesAll: { Color purple }.
+		includesAll: { keywordColor }.
 	self
 		assertCollection: (self colorsAt: (sourceText indexOfSubCollection: '"Order"') in: highlightedFromString)
 		includesAll: { nameColor }.
@@ -166,7 +204,7 @@ OPDslEditorTest >> testSaveToFileAndOpenFromFileModalDialogsViaStubs [
 	capturedOpenAction value: nestedFile.
 	self assert: dslEditor location equals: nestedFile.
 	self assert: dslEditor editor text asString equals: fileSource.
-	self assertCollection: (self colorsAt: 1 in: dslEditor editor text) includesAll: { Color blue }.
+	self assertCollection: (self colorsAt: 1 in: dslEditor editor text) includesAll: { dslEditor highlighter participantTypeColor }.
 
 	dslEditor editor text: buyerSource.
 	saveItem action value.
@@ -263,17 +301,18 @@ OPDslEditorTest >> testUpdateFromModelSerializesAndHighlightsText [
 	highlightedText := dslEditor editor text.
 	self assert: highlightedText class identicalTo: Text.
 	self assert: highlightedText asString equals: expectedSource.
-	self assertCollection: (self colorsAt: 1 in: highlightedText) includesAll: { Color blue }.
+	self assertCollection: (self colorsAt: 1 in: highlightedText) includesAll: { dslEditor highlighter participantTypeColor }.
 	self
 		assertCollection: (self colorsAt: (expectedSource indexOfSubCollection: '"User"') in: highlightedText)
-		includesAll: { Color green muchDarker darker }
+		includesAll: { dslEditor highlighter nameColor }
 ]
 
 { #category : 'tests' }
 OPDslEditorTest >> testUpdateModelColorsInvalidLineRedOnSingleMiddleAndLastLineWithoutReplacingModel [
 
-	| targetModel announcedEvents middleLineSource lastLineSource |
+	| targetModel announcedEvents middleLineSource lastLineSource expectedErrorColor |
 	dslEditor := self newConfiguredEditor.
+	expectedErrorColor := dslEditor errorColor.
 	targetModel := BormORModel named: 'Existing'.
 	targetModel add: (BormParticipant named: 'Original').
 	dslEditor model: targetModel.
@@ -285,7 +324,7 @@ OPDslEditorTest >> testUpdateModelColorsInvalidLineRedOnSingleMiddleAndLastLineW
 	dslEditor updateModel.
 	self assert: (targetModel participants collect: #name as: Array) equals: #( 'Original' ).
 	self assertEmpty: announcedEvents.
-	self assertCollection: (self colorsAt: 1 in: dslEditor editor text) includesAll: { Color red }.
+	self assertCollection: (self colorsAt: 1 in: dslEditor editor text) includesAll: { expectedErrorColor }.
 
 	middleLineSource := 'Person "Customer" {
 	invalidStatement
@@ -294,18 +333,18 @@ OPDslEditorTest >> testUpdateModelColorsInvalidLineRedOnSingleMiddleAndLastLineW
 	dslEditor updateModel.
 	self assert: (targetModel participants collect: #name as: Array) equals: #( 'Original' ).
 	self assertEmpty: announcedEvents.
-	self denyCollection: (self colorsAt: 1 in: dslEditor editor text) includesAny: { Color red }.
+	self denyCollection: (self colorsAt: 1 in: dslEditor editor text) includesAny: { expectedErrorColor }.
 	self
 		assertCollection: (self colorsAt: (middleLineSource indexOfSubCollection: 'invalidStatement') in: dslEditor editor text)
-		includesAll: { Color red }.
-	self denyCollection: (self colorsAt: middleLineSource size in: dslEditor editor text) includesAny: { Color red }.
+		includesAll: { expectedErrorColor }.
+	self denyCollection: (self colorsAt: middleLineSource size in: dslEditor editor text) includesAny: { expectedErrorColor }.
 
 	lastLineSource := 'Person "Customer" {
 	invalidLastLine'.
 	dslEditor editor text: lastLineSource.
 	dslEditor updateModel.
-	self denyCollection: (self colorsAt: 1 in: dslEditor editor text) includesAny: { Color red }.
-	self assertCollection: (self colorsAt: lastLineSource size in: dslEditor editor text) includesAll: { Color red }
+	self denyCollection: (self colorsAt: 1 in: dslEditor editor text) includesAny: { expectedErrorColor }.
+	self assertCollection: (self colorsAt: lastLineSource size in: dslEditor editor text) includesAll: { expectedErrorColor }
 ]
 
 { #category : 'tests' }
@@ -334,7 +373,7 @@ OPDslEditorTest >> testUpdateModelReplacesElementsAndAnnouncesContentReplaced [
 	self assert: (initialModel participants collect: #name as: Array) equals: #( 'Backend' ).
 	self assert: announcedEvents size equals: 1.
 	self assert: announcedEvents first model identicalTo: initialModel.
-	self assertCollection: (self colorsAt: 1 in: dslEditor editor text) includesAll: { Color blue }
+	self assertCollection: (self colorsAt: 1 in: dslEditor editor text) includesAll: { dslEditor highlighter participantTypeColor }
 ]
 
 { #category : 'tests' }

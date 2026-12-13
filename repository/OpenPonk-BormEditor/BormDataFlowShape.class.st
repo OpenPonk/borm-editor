@@ -21,6 +21,12 @@ BormDataFlowShape >> anchorToEdge [
 		stick: roassalShape on: self owningElement roassalShape
 ]
 
+{ #category : 'rendering' }
+BormDataFlowShape >> borderColorForTheme [
+
+	^ self diagramTheme adaptFillColor: Color veryLightGray
+]
+
 { #category : 'initialization' }
 BormDataFlowShape >> createOwnedElementsWithoutController [
 
@@ -65,7 +71,7 @@ BormDataFlowShape >> renderBasicShape [
 		  width: 40;
 		  height: 35;
 		  color: Color transparent;
-		  borderColor: Color veryLightGray
+		  borderColor: self borderColorForTheme
 ]
 
 { #category : 'rendering' }
@@ -83,6 +89,21 @@ BormDataFlowShape >> selectableInteraction [
 ]
 
 { #category : 'rendering' }
+BormDataFlowShape >> updateBorderColorFromTheme [
+
+	| borderColor |
+	borderColor := self borderColorForTheme.
+	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
+			| key |
+			key := selectable copyKey , 'border'.
+			self roassalShape properties at: key ifPresent: [ :savedBorders |
+					savedBorders do: [ :eachBorder | eachBorder color: borderColor ].
+					self roassalShape borderColor: self diagramTheme selectionColor.
+					^ self ] ].
+	self roassalShape borderColor: borderColor
+]
+
+{ #category : 'rendering' }
 BormDataFlowShape >> updateRenderFromModel [
 
 	super updateRenderFromModel.
@@ -96,4 +117,13 @@ BormDataFlowShape >> updateRenderFromSelf [
 	super updateRenderFromSelf.
 	bounds ifNil: [ ^ self ].
 	roassalShape propertyAt: OPRSAnchorConstraint ifPresent: [ :anchorConstraint | anchorConstraint saveShapePosition ]
+]
+
+{ #category : 'rendering' }
+BormDataFlowShape >> updateRenderFromTheme [
+
+	self isRendered ifFalse: [ ^ self ].
+	self updateBorderColorFromTheme.
+	super updateRenderFromTheme.
+	roassalShape signalUpdate
 ]

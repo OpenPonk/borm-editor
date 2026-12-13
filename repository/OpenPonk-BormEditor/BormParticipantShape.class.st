@@ -46,6 +46,12 @@ BormParticipantShape >> attachedShapes [
 	^ super attachedShapes , { icon }
 ]
 
+{ #category : 'rendering' }
+BormParticipantShape >> defaultCanonicalFillColor [
+
+	^ Color fromHexString: 'bce2fe'
+]
+
 { #category : 'testing' }
 BormParticipantShape >> isContainer [
 	^ true
@@ -64,16 +70,17 @@ BormParticipantShape >> renderBasicShape [
 	^ RSBox new
 		  width: 200;
 		  height: 300;
-		  color: (Color fromHexString: 'bce2fe');
+		  color: (self diagramTheme adaptFillColor: self defaultCanonicalFillColor);
 		  cornerRadius: 2;
-		  borderColor: Color black;
+		  borderColor: self diagramTheme inkColor;
 		  yourself
 ]
 
 { #category : 'rendering' }
 BormParticipantShape >> renderShapeDetails [
+
 	labeled := OPRSLabeled new.
-	labeled color: Color black.
+	labeled color: self diagramTheme textColor.
 	labeled location
 		inner;
 		left;
@@ -81,9 +88,7 @@ BormParticipantShape >> renderShapeDetails [
 		offset: 5 @ 5.
 	roassalShape @ labeled.
 
-	icon := RSBitmap new
-		form: self typeIcon;
-		yourself.
+	icon := OPBormRoassalIconFactory participantIconForType: self modelElement type theme: self diagramTheme.
 	RSLocation new
 		top;
 		right;
@@ -105,24 +110,44 @@ BormParticipantShape >> shouldBeResizableByUser [
 ]
 
 { #category : 'rendering' }
-BormParticipantShape >> typeIcon [
+BormParticipantShape >> updateBorderColorFromTheme [
 
-	^ self typeIconFor: self modelElement type
-]
-
-{ #category : 'rendering' }
-BormParticipantShape >> typeIconFor: aType [
-
-	^ self class typeIconFor: aType
+	| borderColor |
+	borderColor := self diagramTheme inkColor.
+	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
+			| key |
+			key := selectable copyKey , 'border'.
+			self roassalShape properties at: key ifPresent: [ :savedBorders |
+					savedBorders do: [ :eachBorder | eachBorder color: borderColor ].
+					self roassalShape borderColor: self diagramTheme selectionColor.
+					^ self ] ].
+	self roassalShape borderColor: borderColor
 ]
 
 { #category : 'rendering' }
 BormParticipantShape >> updateRenderFromModel [
+
 	| label |
 	label := roassalShape propertyAt: #RSLabeled.
 	label text: (self modelElement name ifNil: [ '' ]).
 	labeled location move: label on: roassalShape.
-	icon form: self typeIcon.
+	OPBormRoassalIconFactory updateParticipantIcon: icon forType: self modelElement type theme: self diagramTheme.
 	super updateRenderFromModel.
+	roassalShape signalUpdate
+]
+
+{ #category : 'rendering' }
+BormParticipantShape >> updateRenderFromTheme [
+
+	self isRendered ifFalse: [ ^ self ].
+	roassalShape color: (self diagramTheme adaptFillColor: self defaultCanonicalFillColor).
+	self updateBorderColorFromTheme.
+	labeled ifNotNil: [ labeled color: self diagramTheme textColor ].
+	roassalShape propertyAt: #RSLabeled ifPresent: [ :labelShape |
+			labelShape
+				color: self diagramTheme textColor;
+				signalUpdate ].
+	icon ifNotNil: [ OPBormRoassalIconFactory updateParticipantIcon: icon forType: self modelElement type theme: self diagramTheme ].
+	super updateRenderFromTheme.
 	roassalShape signalUpdate
 ]

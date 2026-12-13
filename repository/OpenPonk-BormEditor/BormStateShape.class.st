@@ -42,9 +42,7 @@ BormStateShape >> renderShapeDetails [
 
 	| block |
 	super renderShapeDetails.
-	playIcon := RSBitmap new
-		            form: OPBormEditorIcons initialIcon;
-		            yourself.
+	playIcon := OPBormRoassalIconFactory initialStateIconForTheme: self diagramTheme.
 	RSLocation new
 		inner;
 		right;
@@ -57,8 +55,8 @@ BormStateShape >> renderShapeDetails [
 	roassalShape canvas add: innerBox.
 
 	block := [
-	         self updateInnerBox.
-	         innerBox translateTo: self position ].
+		         self updateInnerBox.
+		         innerBox translateTo: self position ].
 
 	self roassalShape
 		when: RSPositionChangedEvent do: block for: self;
@@ -106,4 +104,18 @@ BormStateShape >> updateRenderFromModel [
 			 ifFalse: [ Color transparent ]).
 	self updateInnerBox.
 	super updateRenderFromModel
+]
+
+{ #category : 'rendering' }
+BormStateShape >> updateRenderFromTheme [
+
+	self isRendered ifFalse: [ ^ self ].
+	super updateRenderFromTheme.
+	playIcon ifNotNil: [ OPBormRoassalIconFactory updateInitialStateIcon: playIcon forTheme: self diagramTheme ].
+	innerBox ifNotNil: [
+			innerBox
+				borderColor: (self modelElement isFinal
+						 ifTrue: [ self shapesFactory borderColor ]
+						 ifFalse: [ Color transparent ]);
+				signalUpdate ]
 ]

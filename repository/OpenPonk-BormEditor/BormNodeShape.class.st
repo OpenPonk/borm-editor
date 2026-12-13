@@ -63,7 +63,7 @@ BormNodeShape >> renderBasicShape [
 BormNodeShape >> renderShapeDetails [
 
 	labeled := OPRSLabeled new.
-	labeled color: Color black.
+	labeled color: self diagramTheme textColor.
 	labeled shapeBuilder wrapStrategy: (RSWrapStrategy new wrapMaxWidth: self wrapMaxWidth).
 	labeled location
 		inner;
@@ -77,8 +77,7 @@ BormNodeShape >> renderShapeDetails [
 		do: [ :event | (event newExtent x closeTo: wrappedForWidth absolutePrecision: 0.99) ifFalse: [ self updateText ] ]
 		for: self.
 
-	plusIcon := RSBitmap new
-		            form: (self iconNamed: #add);
+	plusIcon := (OPBormRoassalIconFactory plusActionIconColored: self diagramTheme inkColor)
 		            when: RSMouseLeftClick do: [ plusIconAction ifNotNil: [ plusIconAction value ] ] for: self;
 		            yourself.
 	RSLocation new
@@ -96,7 +95,11 @@ BormNodeShape >> selectableInteraction [
 
 { #category : 'accessing' }
 BormNodeShape >> shapesFactory [
-	^ shapesFactory ifNil: [ shapesFactory := BormShapesFactory new ]
+
+	^ shapesFactory ifNil: [
+			  shapesFactory := BormShapesFactory new
+				                   themeBlock: [ self diagramTheme ];
+				                   yourself ]
 ]
 
 { #category : 'interactions' }
@@ -117,6 +120,21 @@ BormNodeShape >> textPadding [
 ]
 
 { #category : 'rendering' }
+BormNodeShape >> updateBorderColorFromTheme [
+
+	| borderColor |
+	borderColor := self shapesFactory borderColor.
+	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
+			| key |
+			key := selectable copyKey , 'border'.
+			self roassalShape properties at: key ifPresent: [ :savedBorders |
+					savedBorders do: [ :eachBorder | eachBorder color: borderColor ].
+					self roassalShape borderColor: self diagramTheme selectionColor.
+					^ self ] ].
+	self roassalShape borderColor: borderColor
+]
+
+{ #category : 'rendering' }
 BormNodeShape >> updateRenderFromModel [
 
 	self modelElement submodel
@@ -125,6 +143,23 @@ BormNodeShape >> updateRenderFromModel [
 		plusIcon isInACanvas ifFalse: [ self canvas add: plusIcon ] ].
 	self updateText.
 	super updateRenderFromModel.
+	roassalShape signalUpdate
+]
+
+{ #category : 'rendering' }
+BormNodeShape >> updateRenderFromTheme [
+
+	self isRendered ifFalse: [ ^ self ].
+	roassalShape color: self defaultBackgroundColor.
+	self updateBorderColorFromTheme.
+	labeled ifNotNil: [
+			labeled color: self diagramTheme textColor.
+			labeled labelShape ifNotNil: [ :labelShape |
+					labelShape
+						color: self diagramTheme textColor;
+						signalUpdate ] ].
+	plusIcon ifNotNil: [ OPBormRoassalIconFactory updatePlusActionIcon: plusIcon color: self diagramTheme inkColor ].
+	super updateRenderFromTheme.
 	roassalShape signalUpdate
 ]
 

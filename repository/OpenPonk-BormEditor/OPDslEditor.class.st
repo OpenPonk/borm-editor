@@ -85,6 +85,12 @@ OPDslEditor >> editor [
 	^ editor
 ]
 
+{ #category : 'event handling' }
+OPDslEditor >> errorColor [
+
+	^ (OPDiagramTheme forUITheme: self theme) errorColor
+]
+
 { #category : 'accessing' }
 OPDslEditor >> exporter [
 	^ exporter
@@ -141,7 +147,11 @@ OPDslEditor >> initializePresenters [
 OPDslEditor >> initializeWindow: aWindowPresenter [
 
 	super initializeWindow: aWindowPresenter.
-	aWindowPresenter title: self title
+	OPDiagramTheme announcer unsubscribe: self.
+	OPDiagramTheme announcer when: OPThemeChanged send: #refreshTheme to: self.
+	aWindowPresenter
+		title: self title;
+		whenClosedDo: [ OPDiagramTheme announcer unsubscribe: self ]
 ]
 
 { #category : 'accessing' }
@@ -174,7 +184,7 @@ OPDslEditor >> modelClass: aModelClass [
 { #category : 'instance creation' }
 OPDslEditor >> newConfiguredEditor [
 
-	^ self class new
+	^ (self class newApplication: self application)
 		  parser: (self parser ifNotNil: [ :activeParser | activeParser class new ]);
 		  exporter: (self exporter ifNotNil: [ :activeExporter | activeExporter class new ]);
 		  highlighter: (self highlighter ifNotNil: [ :activeHighlighter | activeHighlighter class new ]);
@@ -218,6 +228,33 @@ OPDslEditor >> parser [
 { #category : 'accessing' }
 OPDslEditor >> parser: aParser [
 	parser := aParser
+]
+
+{ #category : 'event handling' }
+OPDslEditor >> refreshTheme [
+
+	| text |
+	self refreshToolbarIcons.
+	text := editor text asText.
+	text isEmpty ifTrue: [ ^ self ].
+	text makeAllColor: self theme textColor.
+	self highlight: text.
+	editor text: text
+]
+
+{ #category : 'event handling' }
+OPDslEditor >> refreshToolbarIcons [
+
+	| iconNames |
+	iconNames := Dictionary newFrom: {
+			             ('New' -> #add).
+			             ('Save' -> #smallSave).
+			             ('Save as...' -> #smallSave).
+			             ('Open' -> #open).
+			             ('Open Editor' -> #open) }.
+	toolbar menuGroups do: [ :eachGroup |
+			eachGroup menuItems do: [ :eachItem |
+				iconNames at: eachItem name ifPresent: [ :iconName | eachItem icon: (self iconNamed: iconName) ] ] ]
 ]
 
 { #category : 'save/load' }
@@ -275,7 +312,7 @@ OPDslEditor >> updateModel [
 						| errorPosition |
 						errorPosition := statements position + 1 min: text size.
 						text asString lineIndicesDo: [ :start :endWithoutDelimiters :end |
-							(errorPosition between: start and: end) ifTrue: [ text makeColor: Color red from: start to: end ] ] ] ]
+							(errorPosition between: start and: end) ifTrue: [ text makeColor: self errorColor from: start to: end ] ] ] ]
 		ifFalse: [
 				parser replaceModel: model withStatements: statements.
 				self highlight: text.

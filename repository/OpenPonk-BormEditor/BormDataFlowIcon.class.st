@@ -10,9 +10,19 @@ Class {
 }
 
 { #category : 'rendering' }
+BormDataFlowIcon >> isPointingRight [
+
+	| constraintShape right |
+	constraintShape := self owningElement owningElement.
+	right := constraintShape source position x < constraintShape target position x.
+	self modelElement isOutput ifTrue: [ right := right not ].
+	^ right
+]
+
+{ #category : 'rendering' }
 BormDataFlowIcon >> renderBasicShape [
 
-	^ RSBitmap new
+	^ OPBormRoassalIconFactory dataFlowArrowIconPointingRight: true color: self diagramTheme inkColor
 ]
 
 { #category : 'rendering' }
@@ -35,16 +45,22 @@ BormDataFlowIcon >> renderShapeDetails [
 { #category : 'rendering' }
 BormDataFlowIcon >> updateRenderFromModel [
 
-	| constraintShape right |
 	super updateRenderFromModel.
+	OPBormRoassalIconFactory
+		updateDataFlowArrowIcon: roassalShape
+		pointingRight: self isPointingRight
+		color: self diagramTheme inkColor.
+	roassalShape signalUpdate
+]
 
-	constraintShape := self owningElement owningElement.
-	right := constraintShape source position x
-	         < constraintShape target position x.
-	self modelElement isOutput ifTrue: [ right := right not ].
-	roassalShape form: (right
-			 ifTrue: [ OPBormEditorIcons dataFlowRightIcon ]
-			 ifFalse: [ OPBormEditorIcons dataFlowLeftIcon ]).
+{ #category : 'rendering' }
+BormDataFlowIcon >> updateRenderFromTheme [
 
+	self isRendered ifFalse: [ ^ self ].
+	OPBormRoassalIconFactory
+		updateDataFlowArrowIcon: roassalShape
+		pointingRight: self isPointingRight
+		color: self diagramTheme inkColor.
+	super updateRenderFromTheme.
 	roassalShape signalUpdate
 ]
