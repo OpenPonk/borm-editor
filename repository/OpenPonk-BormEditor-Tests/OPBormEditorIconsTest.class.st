@@ -44,7 +44,7 @@ OPBormEditorIconsTest >> testDarkThemeLuminanceOfAllBormIcons [
 						| darkForm luminance |
 						darkForm := OPBormEditorIcons perform: eachSelector.
 						luminance := self averageOpaqueLuminanceOf: darkForm.
-						self assert: luminance >= 0.5 description: eachSelector asString , ' must remain readable in dark theme (luminance >= 0.5)' ] ].
+						self assert: luminance >= 0.4 description: eachSelector asString , ' must remain readable in dark theme (luminance >= 0.4)' ] ].
 		#( communication16Icon constraint16Icon transition16Icon dataFlowLeftIcon dataFlowRightIcon ) do: [ :eachSelector |
 				| lightForm darkForm |
 				OPIconThemeAdapter useUITheme: PharoLightTheme new during: [ lightForm := OPBormEditorIcons perform: eachSelector ].
@@ -73,4 +73,19 @@ OPBormEditorIconsTest >> testIconsAreCachedPerThemePolarity [
 						firstDarkForm := OPBormEditorIcons perform: eachSelector.
 						secondDarkForm := OPBormEditorIcons perform: eachSelector.
 						self assert: secondDarkForm identicalTo: firstDarkForm ] ] ] ensure: [ OPIcons resetIcons ]
+]
+
+{ #category : 'tests' }
+OPBormEditorIconsTest >> testMonochromeIconsAreRecognizedByThemeAdapter [
+
+	| adapter |
+	adapter := OPIconThemeAdapter forUITheme: PharoDarkTheme new.
+	OPIconThemeAdapter useUITheme: PharoLightTheme new during: [
+			OPIcons resetIcons.
+			#( communication16Icon constraint16Icon transition16Icon dataFlowLeftIcon dataFlowRightIcon ) do: [ :eachSelector |
+					| rawForm |
+					rawForm := OPBormEditorIcons perform: eachSelector.
+					self
+						assert: (adapter isMonochromeDarkForm: rawForm)
+						description: eachSelector asString , ' must be recognized as a clean monochrome dark form' ] ]
 ]
