@@ -12,8 +12,8 @@ Class {
 { #category : 'helpers' }
 OPBormEditorIconsTest >> allIconSelectors [
 
-	^ #( activity16Icon bormSystemIcon communication16Icon constraint16Icon dataFlow16Icon dataFlowLeftIcon dataFlowRightIcon
-	     initialIcon oRModel16Icon organizationIcon participant16Icon personIcon state16Icon transition16Icon )
+	^ #( activity16Icon bormSystemIcon communication16Icon constraint16Icon dataFlow16Icon oRModel16Icon organizationIcon
+	     participant16Icon personIcon state16Icon transition16Icon )
 ]
 
 { #category : 'helpers' }
@@ -34,26 +34,74 @@ OPBormEditorIconsTest >> averageOpaqueLuminanceOf: aForm [
 		  ifFalse: [ luminanceSum / opaqueCount ]
 ]
 
+{ #category : 'helpers' }
+OPBormEditorIconsTest >> monochromeIconSelectors [
+
+	^ #( communication16Icon constraint16Icon transition16Icon )
+]
+
+{ #category : 'running' }
+OPBormEditorIconsTest >> tearDown [
+
+	OPIcons resetIcons.
+	super tearDown
+]
+
+{ #category : 'tests' }
+OPBormEditorIconsTest >> testAllIconsHave16x16And32x32FormSetsRegisteredInScalingCanvas [
+
+	| formMapping |
+	self assertCollection: OPBormEditorIcons iconSelectors hasSameElements: self allIconSelectors.
+	formMapping := ScalingCanvas classPool at: #FormMapping.
+	{
+		PharoLightTheme new.
+		PharoDarkTheme new.
+		DarkBlueTheme new } do: [ :eachTheme |
+			OPIconThemeAdapter useUITheme: eachTheme during: [
+					OPIcons resetIcons.
+					self allIconSelectors do: [ :eachSelector |
+							| form1x formSet form2x |
+							form1x := OPBormEditorIcons perform: eachSelector.
+							formSet := OPBormEditorIcons formSetAt: eachSelector ifAbsent: [ nil ].
+							self assert: form1x extent equals: 16 @ 16.
+							self assert: formSet isNotNil description: (String streamContents: [ :stream |
+										 stream nextPutAll: 'Cached FormSet must exist for '.
+										 stream nextPutAll: eachSelector asString ]).
+							self assertCollection: (formSet forms collect: #extent) hasSameElements: {
+									(16 @ 16).
+									(32 @ 32) }.
+							form2x := formSet forms detect: [ :each | each extent = (32 @ 32) ].
+							self assert: (formMapping at: form1x ifAbsent: [ nil ]) identicalTo: form2x ] ] ]
+]
+
 { #category : 'tests' }
 OPBormEditorIconsTest >> testDarkThemeLuminanceOfAllBormIcons [
 
-	OPIcons resetIcons.
-	[
-		OPIconThemeAdapter useUITheme: PharoDarkTheme new during: [
-				self allIconSelectors do: [ :eachSelector |
-						| darkForm luminance |
-						darkForm := OPBormEditorIcons perform: eachSelector.
-						luminance := self averageOpaqueLuminanceOf: darkForm.
-						self assert: luminance >= 0.4 description: eachSelector asString , ' must remain readable in dark theme (luminance >= 0.4)' ] ].
-		#( communication16Icon constraint16Icon transition16Icon dataFlowLeftIcon dataFlowRightIcon ) do: [ :eachSelector |
-				| lightForm darkForm |
-				OPIconThemeAdapter useUITheme: PharoLightTheme new during: [ lightForm := OPBormEditorIcons perform: eachSelector ].
-				OPIconThemeAdapter useUITheme: PharoDarkTheme new during: [ darkForm := OPBormEditorIcons perform: eachSelector ].
-				self deny: darkForm identicalTo: lightForm.
-				self
-					assert: (self averageOpaqueLuminanceOf: darkForm) > 0.65
-					description: eachSelector asString , ' monochrome icon must brighten above 0.65 in dark theme' ] ] ensure: [
-		OPIcons resetIcons ]
+	| lightForms |
+	lightForms := Dictionary new.
+	OPIconThemeAdapter useUITheme: PharoLightTheme new during: [
+			OPIcons resetIcons.
+			self monochromeIconSelectors do: [ :eachSelector | lightForms at: eachSelector put: (OPBormEditorIcons perform: eachSelector) ] ].
+	OPIconThemeAdapter useUITheme: PharoDarkTheme new during: [
+			self allIconSelectors do: [ :eachSelector |
+					| formSet |
+					OPBormEditorIcons perform: eachSelector.
+					formSet := OPBormEditorIcons formSetAt: eachSelector ifAbsent: [ nil ].
+					formSet forms do: [ :eachForm |
+							| luminance |
+							luminance := self averageOpaqueLuminanceOf: eachForm.
+							self assert: luminance >= 0.4 description: (String streamContents: [ :stream |
+										 stream nextPutAll: eachSelector asString.
+										 stream nextPutAll: ' must remain readable in dark theme (luminance >= 0.4)' ]) ] ].
+			self monochromeIconSelectors do: [ :eachSelector |
+					| darkForm darkFormSet |
+					darkForm := OPBormEditorIcons perform: eachSelector.
+					darkFormSet := OPBormEditorIcons formSetAt: eachSelector ifAbsent: [ nil ].
+					self deny: darkForm identicalTo: (lightForms at: eachSelector).
+					darkFormSet forms do: [ :eachDarkForm |
+							self assert: (self averageOpaqueLuminanceOf: eachDarkForm) > 0.65 description: (String streamContents: [ :stream |
+										 stream nextPutAll: eachSelector asString.
+										 stream nextPutAll: ' monochrome icon must brighten above 0.65 in dark theme' ]) ] ] ]
 ]
 
 { #category : 'tests' }
@@ -82,10 +130,27 @@ OPBormEditorIconsTest >> testMonochromeIconsAreRecognizedByThemeAdapter [
 	adapter := OPIconThemeAdapter forUITheme: PharoDarkTheme new.
 	OPIconThemeAdapter useUITheme: PharoLightTheme new during: [
 			OPIcons resetIcons.
-			#( communication16Icon constraint16Icon transition16Icon dataFlowLeftIcon dataFlowRightIcon ) do: [ :eachSelector |
-					| rawForm |
-					rawForm := OPBormEditorIcons perform: eachSelector.
-					self
-						assert: (adapter isMonochromeDarkForm: rawForm)
-						description: eachSelector asString , ' must be recognized as a clean monochrome dark form' ] ]
+			self monochromeIconSelectors do: [ :eachSelector |
+					| formSet |
+					OPBormEditorIcons perform: eachSelector.
+					formSet := OPBormEditorIcons formSetAt: eachSelector ifAbsent: [ nil ].
+					formSet forms do: [ :eachForm |
+							self assert: (adapter isMonochromeDarkForm: eachForm) description: (String streamContents: [ :stream |
+										 stream nextPutAll: eachSelector asString.
+										 stream nextPutAll: ' must be recognized as a clean monochrome dark form' ]) ] ] ]
+]
+
+{ #category : 'tests' }
+OPBormEditorIconsTest >> testParticipantViewModelIconsHaveStandard16x16Extent [
+
+	{
+		BormParticipantType Person.
+		BormParticipantType Organization.
+		BormParticipantType System } do: [ :eachType |
+			| participant viewModel |
+			participant := BormParticipant new
+				               type: eachType;
+				               yourself.
+			viewModel := OPBormParticipantViewModel forModel: participant.
+			self assert: viewModel icon extent equals: 16 @ 16 ]
 ]
