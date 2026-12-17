@@ -1,0 +1,9 @@
+{
+    "id":  "borm",
+    "title":  "Borm OR Diagram",
+    "file":  "notations/borm.md",
+    "pluginClass":  "OPBormPlugin",
+    "parent":  "notations",
+    "order":  40,
+    "description":  "Object Relation process diagrams with participants, states, activities, communications, data flows, simulation, and BormLang DSL editor."
+}
