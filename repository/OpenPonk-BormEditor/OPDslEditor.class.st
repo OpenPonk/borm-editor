@@ -148,7 +148,7 @@ OPDslEditor >> initializeWindow: aWindowPresenter [
 
 	super initializeWindow: aWindowPresenter.
 	OPDiagramTheme announcer unsubscribe: self.
-	OPDiagramTheme announcer when: OPThemeChanged send: #refreshTheme to: self.
+	OPDiagramTheme announcer weak when: OPThemeChanged send: #refreshTheme to: self.
 	aWindowPresenter
 		title: self title;
 		whenClosedDo: [ OPDiagramTheme announcer unsubscribe: self ]

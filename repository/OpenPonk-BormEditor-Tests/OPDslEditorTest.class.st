@@ -245,6 +245,25 @@ OPDslEditorTest >> testSaveToFileAndTextUpdatedWriteTextToMemoryFileSystem [
 ]
 
 { #category : 'tests' }
+OPDslEditorTest >> testThemeSubscriptionOnUnopenedWindowIsWeak [
+
+	| unopenedWindow subscriptions subscription |
+	dslEditor := OPDslEditor new.
+	[
+		unopenedWindow := dslEditor asWindow.
+		self assert: unopenedWindow presenter identicalTo: dslEditor.
+		subscriptions := OPDiagramTheme announcer subscriptions subscriptions select: [ :each | each subscriber == dslEditor ].
+		self assert: subscriptions size equals: 1.
+		subscription := subscriptions anyOne.
+		self assert: subscription class identicalTo: WeakAnnouncementSubscription.
+		self assert: subscription announcementClass identicalTo: OPThemeChanged.
+		self assert: subscription subscriber identicalTo: dslEditor.
+		self assert: subscription action class identicalTo: WeakMessageSend.
+		self assert: subscription action receiver identicalTo: dslEditor.
+		self assert: subscription action selector equals: #refreshTheme ] ensure: [ OPDiagramTheme announcer unsubscribe: dslEditor ]
+]
+
+{ #category : 'tests' }
 OPDslEditorTest >> testToolbarActionsAndBormDslEditorCommandExecute [
 
 	| menuItems itemNames newItem openEditorItem openedWorkbench activation command mockEditor mockDiagramController exampleModel commandWindow |
