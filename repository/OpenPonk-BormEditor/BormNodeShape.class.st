@@ -152,12 +152,7 @@ BormNodeShape >> updateRenderFromTheme [
 	self isRendered ifFalse: [ ^ self ].
 	roassalShape color: self defaultBackgroundColor.
 	self updateBorderColorFromTheme.
-	labeled ifNotNil: [
-			labeled color: self diagramTheme textColor.
-			labeled labelShape ifNotNil: [ :labelShape |
-					labelShape
-						color: self diagramTheme textColor;
-						signalUpdate ] ].
+	labeled ifNotNil: [ labeled color: self diagramTheme textColor ].
 	plusIcon ifNotNil: [ OPBormRoassalIconFactory updatePlusActionIcon: plusIcon color: self diagramTheme inkColor ].
 	super updateRenderFromTheme.
 	roassalShape signalUpdate

@@ -153,6 +153,31 @@ OPBormDiagramThemeTest >> testLiveThemeSwitchPreservesSelectionAndUpdatesPartici
 ]
 
 { #category : 'tests' }
+OPBormDiagramThemeTest >> testLiveThemeSwitchRecolorsWrappedMultilineNodeLabelWithoutFillingComposite [
+
+	| multilineState nodeShape labelShape lightTheme darkTheme |
+	lightTheme := OPDiagramTheme light.
+	darkTheme := OPDiagramTheme dark.
+	labelShape := nil.
+	multilineState := BormState named: 'evaluating long loan application'.
+	nodeShape := BormStateShape forModelElement: multilineState.
+
+	OPDiagramTheme use: lightTheme during: [
+			nodeShape renderIn: canvas.
+			labelShape := (nodeShape instVarNamed: #labeled) labelShape.
+			self assert: labelShape isComposite description: 'Wrapped BORM node label must be a composite shape'.
+			self assert: labelShape shapes size > 1 description: 'Long label must wrap into multiple lines'.
+			self assert: labelShape color equals: nil ].
+
+	OPDiagramTheme use: darkTheme during: [
+			nodeShape updateRenderFromTheme.
+			self assert: labelShape color equals: nil.
+			self
+				assert: (labelShape shapes allSatisfy: [ :eachLine | eachLine color = darkTheme textColor ])
+				description: 'Every wrapped label line must adopt dark theme textColor' ]
+]
+
+{ #category : 'tests' }
 OPBormDiagramThemeTest >> testRenderedBormDiagramContainsZeroBitmaps [
 
 	| allBitmaps |
@@ -164,7 +189,7 @@ OPBormDiagramThemeTest >> testRenderedBormDiagramContainsZeroBitmaps [
 { #category : 'tests' }
 OPBormDiagramThemeTest >> testShapesAdaptToDarkThemeAndLiveSwitch [
 
-	| participantShape initialStateShape activityShape finalStateShape transitionShape communicationShape dataFlowShape dataFlowIconShape dataFlowLabelShape constraintShape darkTheme lightTheme |
+	| participantShape initialStateShape activityShape finalStateShape transitionShape communicationShape dataFlowShape dataFlowIconShape dataFlowLabelShape constraintShape darkTheme lightTheme initialLabelShape |
 	lightTheme := OPDiagramTheme light.
 	darkTheme := OPDiagramTheme dark.
 
@@ -201,7 +226,11 @@ OPBormDiagramThemeTest >> testShapesAdaptToDarkThemeAndLiveSwitch [
 			self assert: (participantShape roassalShape propertyAt: #RSLabeled) color equals: darkTheme textColor.
 			self assert: initialStateShape roassalShape color equals: darkTheme surfaceColor.
 			self assert: initialStateShape roassalShape borderColor equals: darkTheme inkColor.
-			self assert: (initialStateShape instVarNamed: #labeled) labelShape color equals: darkTheme textColor.
+			initialLabelShape := (initialStateShape instVarNamed: #labeled) labelShape.
+			self assert: initialLabelShape color equals: nil.
+			self
+				assert: (initialLabelShape shapes allSatisfy: [ :eachLine | eachLine color = darkTheme textColor ])
+				description: 'Wrapped BORM node label lines must update to dark theme textColor'.
 			self assert: activityShape roassalShape color equals: darkTheme surfaceColor.
 			self assert: (finalStateShape instVarNamed: #innerBox) borderColor equals: darkTheme inkColor.
 			self assert: transitionShape roassalShape color equals: darkTheme inkColor.
