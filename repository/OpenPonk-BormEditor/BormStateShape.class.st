@@ -93,6 +93,19 @@ BormStateShape >> updateInnerBox [
 ]
 
 { #category : 'rendering' }
+BormStateShape >> updateOwnRenderFromTheme [
+
+	super updateOwnRenderFromTheme.
+	playIcon ifNotNil: [ OPBormRoassalIconFactory updateInitialStateIcon: playIcon forTheme: self diagramTheme ].
+	innerBox ifNotNil: [
+			innerBox
+				borderColor: (self modelElement isFinal
+						 ifTrue: [ self shapesFactory borderColor ]
+						 ifFalse: [ Color transparent ]);
+				signalUpdate ]
+]
+
+{ #category : 'rendering' }
 BormStateShape >> updateRenderFromModel [
 
 	self modelElement isInitial
@@ -104,18 +117,4 @@ BormStateShape >> updateRenderFromModel [
 			 ifFalse: [ Color transparent ]).
 	self updateInnerBox.
 	super updateRenderFromModel
-]
-
-{ #category : 'rendering' }
-BormStateShape >> updateRenderFromTheme [
-
-	self isRendered ifFalse: [ ^ self ].
-	super updateRenderFromTheme.
-	playIcon ifNotNil: [ OPBormRoassalIconFactory updateInitialStateIcon: playIcon forTheme: self diagramTheme ].
-	innerBox ifNotNil: [
-			innerBox
-				borderColor: (self modelElement isFinal
-						 ifTrue: [ self shapesFactory borderColor ]
-						 ifFalse: [ Color transparent ]);
-				signalUpdate ]
 ]

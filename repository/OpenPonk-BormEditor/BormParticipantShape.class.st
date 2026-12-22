@@ -112,16 +112,21 @@ BormParticipantShape >> shouldBeResizableByUser [
 { #category : 'rendering' }
 BormParticipantShape >> updateBorderColorFromTheme [
 
-	| borderColor |
-	borderColor := self diagramTheme inkColor.
-	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
-			| key |
-			key := selectable copyKey , 'border'.
-			self roassalShape properties at: key ifPresent: [ :savedBorders |
-					savedBorders do: [ :eachBorder | eachBorder color: borderColor ].
-					self roassalShape borderColor: self diagramTheme selectionColor.
-					^ self ] ].
-	self roassalShape borderColor: borderColor
+	self roassalShape borderColor: self diagramTheme inkColor
+]
+
+{ #category : 'rendering' }
+BormParticipantShape >> updateOwnRenderFromTheme [
+
+	roassalShape color: (self diagramTheme adaptFillColor: self defaultCanonicalFillColor).
+	self updateBorderColorFromTheme.
+	labeled ifNotNil: [ labeled color: self diagramTheme textColor ].
+	roassalShape propertyAt: #RSLabeled ifPresent: [ :labelShape |
+			labelShape
+				color: self diagramTheme textColor;
+				signalUpdate ].
+	icon ifNotNil: [ OPBormRoassalIconFactory updateParticipantIcon: icon forType: self modelElement type theme: self diagramTheme ].
+	super updateOwnRenderFromTheme
 ]
 
 { #category : 'rendering' }
@@ -133,21 +138,5 @@ BormParticipantShape >> updateRenderFromModel [
 	labeled location move: label on: roassalShape.
 	OPBormRoassalIconFactory updateParticipantIcon: icon forType: self modelElement type theme: self diagramTheme.
 	super updateRenderFromModel.
-	roassalShape signalUpdate
-]
-
-{ #category : 'rendering' }
-BormParticipantShape >> updateRenderFromTheme [
-
-	self isRendered ifFalse: [ ^ self ].
-	roassalShape color: (self diagramTheme adaptFillColor: self defaultCanonicalFillColor).
-	self updateBorderColorFromTheme.
-	labeled ifNotNil: [ labeled color: self diagramTheme textColor ].
-	roassalShape propertyAt: #RSLabeled ifPresent: [ :labelShape |
-			labelShape
-				color: self diagramTheme textColor;
-				signalUpdate ].
-	icon ifNotNil: [ OPBormRoassalIconFactory updateParticipantIcon: icon forType: self modelElement type theme: self diagramTheme ].
-	super updateRenderFromTheme.
 	roassalShape signalUpdate
 ]

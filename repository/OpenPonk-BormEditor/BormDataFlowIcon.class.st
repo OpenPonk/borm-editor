@@ -43,6 +43,16 @@ BormDataFlowIcon >> renderShapeDetails [
 ]
 
 { #category : 'rendering' }
+BormDataFlowIcon >> updateOwnRenderFromTheme [
+
+	OPBormRoassalIconFactory
+		updateDataFlowArrowIcon: roassalShape
+		pointingRight: self isPointingRight
+		color: self diagramTheme inkColor.
+	super updateOwnRenderFromTheme
+]
+
+{ #category : 'rendering' }
 BormDataFlowIcon >> updateRenderFromModel [
 
 	super updateRenderFromModel.
@@ -50,17 +60,5 @@ BormDataFlowIcon >> updateRenderFromModel [
 		updateDataFlowArrowIcon: roassalShape
 		pointingRight: self isPointingRight
 		color: self diagramTheme inkColor.
-	roassalShape signalUpdate
-]
-
-{ #category : 'rendering' }
-BormDataFlowIcon >> updateRenderFromTheme [
-
-	self isRendered ifFalse: [ ^ self ].
-	OPBormRoassalIconFactory
-		updateDataFlowArrowIcon: roassalShape
-		pointingRight: self isPointingRight
-		color: self diagramTheme inkColor.
-	super updateRenderFromTheme.
 	roassalShape signalUpdate
 ]

@@ -91,16 +91,14 @@ BormDataFlowShape >> selectableInteraction [
 { #category : 'rendering' }
 BormDataFlowShape >> updateBorderColorFromTheme [
 
-	| borderColor |
-	borderColor := self borderColorForTheme.
-	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
-			| key |
-			key := selectable copyKey , 'border'.
-			self roassalShape properties at: key ifPresent: [ :savedBorders |
-					savedBorders do: [ :eachBorder | eachBorder color: borderColor ].
-					self roassalShape borderColor: self diagramTheme selectionColor.
-					^ self ] ].
-	self roassalShape borderColor: borderColor
+	self roassalShape borderColor: self borderColorForTheme
+]
+
+{ #category : 'rendering' }
+BormDataFlowShape >> updateOwnRenderFromTheme [
+
+	self updateBorderColorFromTheme.
+	super updateOwnRenderFromTheme
 ]
 
 { #category : 'rendering' }
@@ -117,13 +115,4 @@ BormDataFlowShape >> updateRenderFromSelf [
 	super updateRenderFromSelf.
 	bounds ifNil: [ ^ self ].
 	roassalShape propertyAt: OPRSAnchorConstraint ifPresent: [ :anchorConstraint | anchorConstraint saveShapePosition ]
-]
-
-{ #category : 'rendering' }
-BormDataFlowShape >> updateRenderFromTheme [
-
-	self isRendered ifFalse: [ ^ self ].
-	self updateBorderColorFromTheme.
-	super updateRenderFromTheme.
-	roassalShape signalUpdate
 ]

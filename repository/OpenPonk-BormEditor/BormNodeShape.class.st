@@ -122,16 +122,17 @@ BormNodeShape >> textPadding [
 { #category : 'rendering' }
 BormNodeShape >> updateBorderColorFromTheme [
 
-	| borderColor |
-	borderColor := self shapesFactory borderColor.
-	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
-			| key |
-			key := selectable copyKey , 'border'.
-			self roassalShape properties at: key ifPresent: [ :savedBorders |
-					savedBorders do: [ :eachBorder | eachBorder color: borderColor ].
-					self roassalShape borderColor: self diagramTheme selectionColor.
-					^ self ] ].
-	self roassalShape borderColor: borderColor
+	self roassalShape borderColor: self shapesFactory borderColor
+]
+
+{ #category : 'rendering' }
+BormNodeShape >> updateOwnRenderFromTheme [
+
+	roassalShape color: self defaultBackgroundColor.
+	self updateBorderColorFromTheme.
+	labeled ifNotNil: [ labeled color: self diagramTheme textColor ].
+	plusIcon ifNotNil: [ OPBormRoassalIconFactory updatePlusActionIcon: plusIcon color: self diagramTheme inkColor ].
+	super updateOwnRenderFromTheme
 ]
 
 { #category : 'rendering' }
@@ -143,18 +144,6 @@ BormNodeShape >> updateRenderFromModel [
 		plusIcon isInACanvas ifFalse: [ self canvas add: plusIcon ] ].
 	self updateText.
 	super updateRenderFromModel.
-	roassalShape signalUpdate
-]
-
-{ #category : 'rendering' }
-BormNodeShape >> updateRenderFromTheme [
-
-	self isRendered ifFalse: [ ^ self ].
-	roassalShape color: self defaultBackgroundColor.
-	self updateBorderColorFromTheme.
-	labeled ifNotNil: [ labeled color: self diagramTheme textColor ].
-	plusIcon ifNotNil: [ OPBormRoassalIconFactory updatePlusActionIcon: plusIcon color: self diagramTheme inkColor ].
-	super updateRenderFromTheme.
 	roassalShape signalUpdate
 ]
 
