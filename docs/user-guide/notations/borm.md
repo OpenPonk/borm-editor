@@ -22,6 +22,7 @@ The **Borm OR Diagram** (Business Object Relation Modeling — Object Relation d
 - **Simulation:**
   - Click **Model → Simulation** to animate process execution across participants.
   - Controls include **Play** / **Pause**, **Step all**, **Reset**, **Constraints** (opens the constraint conditions sidebar so you can pick active branches), **Step delay**, and **Animate steps**.
+  - Editing the model (or applying changes from the **DSL Editor**) reloads the simulation automatically before stepping; editing after stepping pauses playback and shows a **Reload** banner until you click **Reload** or **Reset**.
 - **BormLang DSL Editor:**
   - Click **Model → DSL Editor** to view and edit the current BORM model as text using the BormLang syntax.
   - The editor toolbar provides **New**, **Save**, **Save as...**, **Open**, **Open Editor** (opens the parsed model in a workbench), and **Refresh from Model** (updates the text from the diagram).
