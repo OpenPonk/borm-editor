@@ -37,7 +37,7 @@ OPBormSimulationGUITest >> buildBormModel [
 { #category : 'running' }
 OPBormSimulationGUITest >> buildParticipantA [
 
-	| participant stateStart activityA stateWaiting stateEnd stateAltEnd transitionToActivityA transitionToWaiting transitionToEnd transitionToAltEnd |
+	| participant stateStart activityA stateWaiting stateEnd stateAltEnd transitionToEnd transitionToAltEnd |
 	participant := BormParticipant named: 'ParticipantA'.
 	stateStart := (BormState named: 'Start')
 		              beInitial;
@@ -50,41 +50,36 @@ OPBormSimulationGUITest >> buildParticipantA [
 	stateAltEnd := (BormState named: 'AltEnd')
 		               beFinal;
 		               yourself.
-	transitionToActivityA := BormTransition from: stateStart to: activityA.
-	transitionToWaiting := BormTransition from: activityA to: stateWaiting.
-	transitionToEnd := BormTransition from: stateWaiting to: stateEnd.
-	transitionToAltEnd := BormTransition from: stateWaiting to: stateAltEnd.
-	constraintA := BormConstraint named: 'ConstraintA'.
-	constraintB := BormConstraint named: 'ConstraintB'.
-	transitionToEnd constraint: constraintA.
-	transitionToAltEnd constraint: constraintB.
 	participant addAll: {
 			stateStart.
 			activityA.
 			stateWaiting.
 			stateEnd.
-			stateAltEnd.
-			transitionToActivityA.
-			transitionToWaiting.
-			transitionToEnd.
-			transitionToAltEnd }.
+			stateAltEnd }.
+	BormFactory transitionFrom: stateStart to: activityA.
+	BormFactory transitionFrom: activityA to: stateWaiting.
+	transitionToEnd := BormFactory transitionFrom: stateWaiting to: stateEnd.
+	transitionToAltEnd := BormFactory transitionFrom: stateWaiting to: stateAltEnd.
+	constraintA := BormConstraint named: 'ConstraintA'.
+	constraintB := BormConstraint named: 'ConstraintB'.
+	transitionToEnd constraint: constraintA.
+	transitionToAltEnd constraint: constraintB.
 	^ participant
 ]
 
 { #category : 'running' }
 OPBormSimulationGUITest >> buildParticipantB [
 
-	| participant activityB stateBEnd transitionBEnd |
+	| participant activityB stateBEnd |
 	participant := BormParticipant named: 'ParticipantB'.
 	activityB := BormActivity named: 'ActivityB'.
 	stateBEnd := (BormState named: 'BEnd')
 		             beFinal;
 		             yourself.
-	transitionBEnd := BormTransition from: activityB to: stateBEnd.
 	participant addAll: {
 			activityB.
-			stateBEnd.
-			transitionBEnd }.
+			stateBEnd }.
+	BormFactory transitionFrom: activityB to: stateBEnd.
 	^ participant
 ]
 
@@ -270,6 +265,79 @@ OPBormSimulationGUITest >> testLoanApprovalExampleSimulatesSingleChosenBranchWit
 	6 timesRepeat: [ loanSimulator step ].
 	self assert: (loanSimulator simulatorOf: loanModel @ 'Applicant::loan active') tokenCount equals: 1.
 	self assert: (loanSimulator simulatorOf: loanModel @ 'Applicant::loan rejected') tokenCount equals: 0
+]
+
+{ #category : 'tests' }
+OPBormSimulationGUITest >> testNestedRemovalPropertyEditsAndDslReplacementReactivity [
+
+	| undoManager activityA startState reloadCount dslEditor |
+	diagramController showAllElements.
+	undoManager := diagramController undoManager.
+	activityA := model @ 'ParticipantA::ActivityA'.
+	startState := model @ 'ParticipantA::Start'.
+	simulationGui := OPBormSimulationGUI diagramController: diagramController.
+	reloadCount := 0.
+	simulationGui session onReloaded: [
+			reloadCount := reloadCount + 1.
+			simulationGui handleReloaded ].
+
+	"Unstepped nested activity removal coalesces into one reload and removes the deleted node from simulator"
+	undoManager
+		inTransactionLabeled: 'Remove Activity'
+		do: [ undoManager execute: (OPRemoveModelElementCommand model: activityA diagramController: diagramController) ].
+	self assert: reloadCount equals: 1.
+	self
+		deny: (simulationGui diagramSimulator elements anySatisfy: [ :each | each model == activityA ])
+		description: 'Reloaded BORM simulator must not retain deleted nested activity'.
+	self deny: simulationGui session isStale description: 'Unstepped nested removal must auto-reload cleanly'.
+
+	"Undo restores activityA in a single reload"
+	undoManager undo.
+	self assert: reloadCount equals: 2.
+	self
+		assert: (simulationGui diagramSimulator elements anySatisfy: [ :each | each model == activityA ])
+		description: 'Undoing removal must restore nested activity into simulator'.
+
+	"Unstepped simulation condition edit auto-reloads"
+	startState outputSimulationCondition: BormNodeAnyNeighborSimulationCondition new.
+	self assert: reloadCount equals: 3.
+
+	"Unstepped BormLang DSL replacement triggers a single reload via OPModelContentReplaced"
+	dslEditor := OPDslEditor new
+		             parser: BormLangParser new;
+		             exporter: BormLangSerializer new;
+		             highlighter: BormLangHighlighter new;
+		             modelClass: BormORModel;
+		             model: model;
+		             yourself.
+	dslEditor editor text: 'Person "Customer" {
+	initial state "Idle"
+		go to "order"
+	activity "Order" as "order"
+}
+System "Shop" {
+	activity "Fulfill"
+}'.
+	dslEditor updateModel.
+	self assert: reloadCount equals: 4.
+	self
+		assert: (simulationGui diagramSimulator elements anySatisfy: [ :each | each model name = 'Order' ])
+		description: 'DSL update must reload simulator with new elements'.
+
+	"Step once, then remove nested activity -> marks stale, blocks ghost token delivery, and Reset recovers"
+	simulationGui session step.
+	self assert: simulationGui session hasStepped description: 'Stepping must mark BORM session as stepped'.
+	undoManager
+		inTransactionLabeled: 'Remove Order'
+		do: [ undoManager execute: (OPRemoveModelElementCommand model: model @ 'Customer::Order' diagramController: diagramController) ].
+	self assert: simulationGui session isStale description: 'Removing nested activity after stepping must mark session stale'.
+	self assert: simulationGui controlsPresenter isStale description: 'Controls presenter must display stale state'.
+
+	simulationGui session reset.
+	self deny: simulationGui session isStale description: 'Resetting stale BORM simulation must reload cleanly'.
+	self
+		deny: (simulationGui diagramSimulator elements anySatisfy: [ :each | each model name = 'Order' ])
+		description: 'Reloaded BORM simulator after Reset must not retain deleted activity'
 ]
 
 { #category : 'tests' }
