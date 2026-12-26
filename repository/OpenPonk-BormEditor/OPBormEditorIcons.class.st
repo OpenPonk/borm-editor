@@ -328,6 +328,15 @@ F0C5FrfDzx3iElb364AQYpDLIkgq0dohfz8kmYBsAqGdWBxpbfkIZlcQahIC37gsQhXKnH/I
 n/8HHo49Enx/E8yOoCdkYhMmShBr/BxDCYjjTGwBwt2qEbljMe0AAAAASUVORK5CYII='
 ]
 
+{ #category : 'accessing' }
+OPBormEditorIcons class >> participantTypeIconFor: aType [
+
+	aType = BormParticipantType Person ifTrue: [ ^ self personIcon ].
+	aType = BormParticipantType System ifTrue: [ ^ self bormSystemIcon ].
+	aType = BormParticipantType Organization ifTrue: [ ^ self organizationIcon ].
+	^ nil
+]
+
 { #category : 'accessing - icons' }
 OPBormEditorIcons class >> personIcon [
 

@@ -115,6 +115,13 @@ OPBormSimulationGUI >> initialize [
 	blockedElementSimulators := IdentitySet new
 ]
 
+{ #category : 'testing' }
+OPBormSimulationGUI >> isBlockedByConstraints [
+
+	^ diagramSimulator isNotNil and: [
+		  diagramSimulator isSteppable not and: [ diagramSimulator blockedByConstraintElements isNotEmpty ] ]
+]
+
 { #category : 'configuration' }
 OPBormSimulationGUI >> showConfiguration [
 
@@ -131,10 +138,17 @@ OPBormSimulationGUI >> simulatorClass [
 OPBormSimulationGUI >> stepAll [
 
 	self session ifNil: [ ^ self ].
-	(diagramSimulator isNotNil and: [
-		 diagramSimulator isSteppable not and: [ diagramSimulator blockedByConstraintElements isNotEmpty ] ]) ifTrue: [
-		^ self showConfiguration ].
+	self isBlockedByConstraints ifTrue: [ ^ self showConfiguration ].
 	self session step
+]
+
+{ #category : 'actions' }
+OPBormSimulationGUI >> togglePlayPause [
+
+	self session ifNil: [ ^ self ].
+	(self session isRunning not and: [ self session isStale not and: [ self isBlockedByConstraints ] ]) ifTrue: [
+		^ self showConfiguration ].
+	super togglePlayPause
 ]
 
 { #category : 'private - hooks' }

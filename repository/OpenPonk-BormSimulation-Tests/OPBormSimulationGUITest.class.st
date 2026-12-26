@@ -176,6 +176,7 @@ OPBormSimulationGUITest >> testClosedAndUnopenedGuiActionsAndVisualUpdatesAreSaf
 	unopenedGui := OPBormSimulationGUI new.
 	self assert: unopenedGui diagramTheme equals: OPDiagramTheme current.
 	unopenedGui stepAll.
+	unopenedGui togglePlayPause.
 	unopenedGui updateSimulationVisuals.
 	unopenedGui handleSimulatorStepped: (OPSimulatorStepped simulator: nil transfers: #(  )).
 	self deny: unopenedGui isOpen description: 'Unopened BORM simulation GUI must remain closed after no-op actions'.
@@ -338,6 +339,67 @@ System "Shop" {
 	self
 		deny: (simulationGui diagramSimulator elements anySatisfy: [ :each | each model name = 'Order' ])
 		description: 'Reloaded BORM simulator after Reset must not retain deleted activity'
+]
+
+{ #category : 'tests' }
+OPBormSimulationGUITest >> testPlayOpensSidebarWhenInitiallyBlockedByConstraints [
+
+	| blockedModel participant startState endState constrainedTransition gateConstraint project diagram projectController blockedController playButton |
+	blockedModel := BormORModel named: 'Initially Blocked Play'.
+	participant := BormParticipant named: 'Actor'.
+	startState := (BormState named: 'Start')
+		              beInitial;
+		              yourself.
+	endState := (BormState named: 'End')
+		            beFinal;
+		            yourself.
+	constrainedTransition := BormTransition from: startState to: endState.
+	gateConstraint := BormConstraint named: 'Gate'.
+	constrainedTransition constraint: gateConstraint.
+	blockedModel add: participant.
+	participant addAll: {
+			startState.
+			endState.
+			constrainedTransition }.
+
+	project := OPProject named: 'Initially Blocked Play Test'.
+	project addModel: blockedModel.
+	diagram := OPOpenPonkDiagram forModelElement: blockedModel.
+	project addDiagram: diagram.
+	projectController := OPProjectController forProject: project.
+	blockedController := OPBormDiagramController new.
+	projectController addDiagramController: blockedController.
+	blockedController
+		editor: editor;
+		canvasPresenter: (OPHeadlessCanvasPresenter new
+				 canvas: RSCanvas new;
+				 yourself);
+		diagramElement: diagram;
+		model: blockedModel.
+	blockedController showAllElements.
+
+	simulationGui := OPBormSimulationGUI diagramController: blockedController.
+	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
+	self deny: simulationGui isConfigurationVisible description: 'Sidebar must start collapsed even when initial state is blocked'.
+	self deny: simulationGui diagramSimulator isSteppable description: 'Initially blocked simulator must not be steppable'.
+
+	playButton := simulationGui buttons detect: [ :eachButton | eachButton label = 'Play' ].
+	playButton performAction.
+	self
+		assert: simulationGui isConfigurationVisible
+		description: 'Clicking Play while blocked by constraints must open constraints sidebar'.
+	self deny: simulationGui session isRunning description: 'Clicking Play while blocked must not enter running state'.
+	self
+		assert: (simulationGui configurationPresenter groupHeaderLabels collect: #label as: Array)
+		equals: #( 'Start (Actor) [waiting]' ).
+	self assert: (simulationGui configurationPresenter constraintCheckboxes collect: #label as: Array) equals: #( 'Gate -> End' ).
+
+	simulationGui configurationPresenter constraintCheckboxes first state: true.
+	simulationGui session delay: 5000.
+	playButton performAction.
+	self assert: simulationGui session isRunning description: 'Clicking Play after satisfying constraints must start playback'.
+	playButton performAction.
+	self deny: simulationGui session isRunning description: 'Clicking Pause must stop playback cleanly'
 ]
 
 { #category : 'tests' }

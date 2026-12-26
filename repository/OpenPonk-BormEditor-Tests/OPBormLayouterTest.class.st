@@ -247,6 +247,44 @@ OPBormLayouterTest >> testLayoutCommunicationSkipsCommunicationWithoutShownDataF
 ]
 
 { #category : 'tests' }
+OPBormLayouterTest >> testLayoutsDoNotLeakSyntheticConnectedLinesOnParticipantShapes [
+
+	| layouter participantControllers cyclicModel cyclicProject cyclicDiagram projectController cyclicDiagramController cyclicLayouter cyclicParticipants |
+	layouter := OPBormLayouter new diagramController: diagramController.
+	participantControllers := diagramController controllers select: [ :eachController |
+		                          eachController isKindOf: OPBormParticipantController ].
+	self denyEmpty: participantControllers.
+
+	#( #defaultLayout #defaultLayout #gridLayout #treeLayout #sugiyamaLayout #dominanceTreeLayout ) do: [ :layoutSelector |
+			layouter perform: layoutSelector.
+			participantControllers do: [ :eachParticipantController |
+				self assertEmpty: eachParticipantController roassalShape connectedLines ] ].
+
+	"Also verify cyclic fallback (nested applyLayout: with activeSnapshot)"
+	cyclicModel := OPBormExamples exampleTravelingCard.
+	cyclicProject := OPProject named: 'CyclicLineLeakTest'.
+	cyclicProject addModel: cyclicModel.
+	cyclicDiagram := OPOpenPonkDiagram forModelElement: cyclicModel.
+	cyclicProject addDiagram: cyclicDiagram.
+	projectController := OPProjectController forProject: cyclicProject.
+	cyclicDiagramController := OPBormDiagramController new.
+	projectController addDiagramController: cyclicDiagramController.
+	cyclicDiagramController
+		canvasPresenter: (OPHeadlessCanvasPresenter new
+				 canvas: RSCanvas new;
+				 yourself);
+		diagramElement: cyclicDiagram;
+		model: cyclicModel.
+	cyclicDiagramController showAllElements.
+	cyclicLayouter := OPBormLayouter new diagramController: cyclicDiagramController.
+	cyclicLayouter treeLayout.
+	cyclicParticipants := cyclicDiagramController controllers select: [ :eachController |
+		                      eachController isKindOf: OPBormParticipantController ].
+	self denyEmpty: cyclicParticipants.
+	cyclicParticipants do: [ :eachParticipantController | self assertEmpty: eachParticipantController roassalShape connectedLines ]
+]
+
+{ #category : 'tests' }
 OPBormLayouterTest >> testParticipantEncompassesInnerNodesAfterDefaultLayout [
 
 	| layouter participantControllers |
@@ -289,6 +327,55 @@ OPBormLayouterTest >> testParticipantsOrderedByCommunicationFlow [
 	participantNames := participantBoxes collect: [ :eachShape |
 		(diagramController controllers detect: [ :eachCtrl | eachCtrl roassalShape == eachShape ]) model name ].
 	self assert: participantNames asArray equals: #( 'Customer' 'Operator' 'Kitchen' 'Delivery Boy' 'Cashier' )
+]
+
+{ #category : 'tests' }
+OPBormLayouterTest >> testSortedTopLevelBoxesPreservesOrderOfEqualRankParticipants [
+
+	| tieModel participantA participantB participantC activityA activityB activityC communicationAB communicationAC tieProject tieDiagram projectController tieDiagramController layouter topBoxes firstPass secondPass |
+	tieModel := BormORModel named: 'RankTie'.
+	participantA := BormParticipant named: 'A'.
+	participantB := BormParticipant named: 'B'.
+	participantC := BormParticipant named: 'C'.
+	activityA := BormActivity named: 'ActA'.
+	activityB := BormActivity named: 'ActB'.
+	activityC := BormActivity named: 'ActC'.
+	participantA add: activityA.
+	participantB add: activityB.
+	participantC add: activityC.
+	communicationAB := BormCommunication named: 'C1'.
+	activityA send: communicationAB.
+	activityB receive: communicationAB.
+	communicationAC := BormCommunication named: 'C2'.
+	activityA send: communicationAC.
+	activityC receive: communicationAC.
+	tieModel addAll: {
+			participantA.
+			participantB.
+			participantC }.
+
+	tieProject := OPProject named: 'TieOrderTest'.
+	tieProject addModel: tieModel.
+	tieDiagram := OPOpenPonkDiagram forModelElement: tieModel.
+	tieProject addDiagram: tieDiagram.
+	projectController := OPProjectController forProject: tieProject.
+	tieDiagramController := OPBormDiagramController new.
+	projectController addDiagramController: tieDiagramController.
+	tieDiagramController
+		canvasPresenter: (OPHeadlessCanvasPresenter new
+				 canvas: RSCanvas new;
+				 yourself);
+		diagramElement: tieDiagram;
+		model: tieModel.
+	tieDiagramController showAllElements.
+
+	layouter := OPBormLayouter new diagramController: tieDiagramController.
+	topBoxes := layouter topLevelNodeShapes.
+	firstPass := layouter sortedTopLevelBoxes: topBoxes.
+	secondPass := layouter sortedTopLevelBoxes: firstPass.
+
+	self assert: (firstPass collect: [ :eachShape | eachShape model modelElement name ] as: Array) equals: #( 'A' 'B' 'C' ).
+	self assert: (secondPass collect: [ :eachShape | eachShape model modelElement name ] as: Array) equals: #( 'A' 'B' 'C' )
 ]
 
 { #category : 'tests' }

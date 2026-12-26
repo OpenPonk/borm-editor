@@ -15,13 +15,11 @@ OPBormParticipantViewModel class >> modelClass [ ^ BormParticipant
 
 { #category : 'forms' }
 OPBormParticipantViewModel >> buildEditorForm: aForm [
+
 	| droplist |
 	super buildEditorForm: aForm.
-	droplist := aForm
-		bindDroplist: 'Type'
-		property: #type
-		items: #( #Person #System #Organization ).
-	droplist displayIcon: [ :itemType | BormParticipantShape typeIconFor: itemType ].
+	droplist := aForm bindDroplist: 'Type' property: #type items: #( #Person #System #Organization ).
+	droplist displayIcon: [ :itemType | OPBormEditorIcons participantTypeIconFor: itemType ].
 	droplist display: [ :itemType | itemType asString ]
 ]
 
@@ -32,5 +30,7 @@ OPBormParticipantViewModel >> childrenModels [
 ]
 
 { #category : 'accessing' }
-OPBormParticipantViewModel >> icon [ ^ BormParticipantShape typeIconFor: self model type
+OPBormParticipantViewModel >> icon [
+
+	^ OPBormEditorIcons participantTypeIconFor: self model type
 ]

@@ -45,11 +45,10 @@ OPBormLayouter >> allNodes [
 { #category : 'userinterface' }
 OPBormLayouter >> applyLayout: aTwoArgBlock [
 
-	| allTargetNodes snapshot activeContainers topLevelBoxes topLevelEdges |
+	| allTargetNodes snapshot activeContainers topLevelBoxes |
 	activeSnapshot ifNotNil: [
 			topLevelBoxes := self topLevelNodeShapes.
-			topLevelEdges := self participantEdgesFor: topLevelBoxes.
-			aTwoArgBlock value: topLevelBoxes value: topLevelEdges.
+			self withTopLevelEdgesFor: topLevelBoxes do: [ :topLevelEdges | aTwoArgBlock value: topLevelBoxes value: topLevelEdges ].
 			^ self finalizeLayoutWithSnapshot: activeSnapshot ].
 
 	allTargetNodes := self allRenderedNodeShapes.
@@ -59,8 +58,7 @@ OPBormLayouter >> applyLayout: aTwoArgBlock [
 	[
 		self layoutContainersHierarchically: activeContainers.
 		topLevelBoxes := self topLevelNodeShapes.
-		topLevelEdges := self participantEdgesFor: topLevelBoxes.
-		aTwoArgBlock value: topLevelBoxes value: topLevelEdges.
+		self withTopLevelEdgesFor: topLevelBoxes do: [ :topLevelEdges | aTwoArgBlock value: topLevelBoxes value: topLevelEdges ].
 		self finalizeLayoutWithSnapshot: snapshot ] ensure: [
 			self unsubscribeContainers: activeContainers.
 			activeSnapshot := nil ]
@@ -196,34 +194,6 @@ OPBormLayouter >> layoutInnerContentOf: aContainerElement shapes: directShapes e
 ]
 
 { #category : 'private' }
-OPBormLayouter >> participantEdgesFor: aCollectionOfShapes [
-	"Answers top-level edges including derived participant-to-participant communication edges."
-
-	| shapeByParticipantModel seenPairs edges |
-	edges := OrderedCollection withAll: (self innerEdgesFor: aCollectionOfShapes).
-	shapeByParticipantModel := IdentityDictionary new.
-	diagramController controllers do: [ :eachController |
-			((eachController isKindOf: OPBormParticipantController) and: [ aCollectionOfShapes includes: eachController roassalShape ])
-				ifTrue: [ shapeByParticipantModel at: eachController model put: eachController roassalShape ] ].
-	seenPairs := Set new.
-	shapeByParticipantModel keysAndValuesDo: [ :sourceParticipant :sourceShape |
-			sourceParticipant nodes select: #isActivity thenDo: [ :eachActivity |
-					eachActivity sent do: [ :eachCommunication |
-							| targetParticipant |
-							targetParticipant := eachCommunication receiver participant.
-							shapeByParticipantModel at: targetParticipant ifPresent: [ :targetShape |
-									| pair |
-									pair := sourceShape -> targetShape.
-									(sourceShape ~~ targetShape and: [ (seenPairs includes: pair) not ]) ifTrue: [
-											seenPairs add: pair.
-											edges add: (RSLine new
-													 from: sourceShape;
-													 to: targetShape;
-													 yourself) ] ] ] ] ].
-	^ edges asGroup
-]
-
-{ #category : 'private' }
 OPBormLayouter >> rankOfShape: aShape in: aRanksByShape [
 
 	^ aRanksByShape at: aShape ifAbsent: [ Float infinity ]
@@ -248,5 +218,47 @@ OPBormLayouter >> sortedTopLevelBoxes: aCollectionOfShapes [
 	ranks keysAndValuesDo: [ :eachController :eachRank | ranksByShape at: eachController roassalShape put: eachRank ].
 
 	^ aCollectionOfShapes asOrderedCollection sorted: [ :shapeA :shapeB |
-		  (self rankOfShape: shapeA in: ranksByShape) < (self rankOfShape: shapeB in: ranksByShape) ]
+		  (self rankOfShape: shapeA in: ranksByShape) <= (self rankOfShape: shapeB in: ranksByShape) ]
+]
+
+{ #category : 'private' }
+OPBormLayouter >> syntheticParticipantEdgesFor: aCollectionOfShapes [
+	"Answers transient participant-to-participant communication edges derived for top-level layouts."
+
+	| shapeByParticipantModel seenPairs syntheticEdges |
+	syntheticEdges := OrderedCollection new.
+	shapeByParticipantModel := IdentityDictionary new.
+	diagramController controllers do: [ :eachController |
+			((eachController isKindOf: OPBormParticipantController) and: [ aCollectionOfShapes includes: eachController roassalShape ])
+				ifTrue: [ shapeByParticipantModel at: eachController model put: eachController roassalShape ] ].
+	seenPairs := Set new.
+	shapeByParticipantModel keysAndValuesDo: [ :sourceParticipant :sourceShape |
+			sourceParticipant nodes select: #isActivity thenDo: [ :eachActivity |
+					eachActivity sent do: [ :eachCommunication |
+							| targetParticipant |
+							targetParticipant := eachCommunication receiver participant.
+							shapeByParticipantModel at: targetParticipant ifPresent: [ :targetShape |
+									| pair |
+									pair := sourceShape -> targetShape.
+									(sourceShape ~~ targetShape and: [ (seenPairs includes: pair) not ]) ifTrue: [
+											seenPairs add: pair.
+											syntheticEdges add: (RSLine new
+													 from: sourceShape;
+													 to: targetShape;
+													 yourself) ] ] ] ] ].
+	^ syntheticEdges
+]
+
+{ #category : 'private' }
+OPBormLayouter >> withTopLevelEdgesFor: aCollectionOfShapes do: aBlock [
+	"Passes real and synthetic participant-to-participant edges to aBlock, detaching synthetic lines afterwards."
+
+	| realEdges syntheticEdges |
+	realEdges := self innerEdgesFor: aCollectionOfShapes.
+	syntheticEdges := self syntheticParticipantEdgesFor: aCollectionOfShapes.
+	^ [ aBlock value: (realEdges , syntheticEdges) asGroup ] ensure: [
+			  syntheticEdges do: [ :eachLine |
+					  eachLine
+						  from: 0 @ 0;
+						  to: 0 @ 0 ] ]
 ]

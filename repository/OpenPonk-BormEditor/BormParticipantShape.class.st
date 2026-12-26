@@ -13,18 +13,6 @@ Class {
 	#tag : 'DiagramElements'
 }
 
-{ #category : 'printing' }
-BormParticipantShape class >> typeIconFor: aType [
-
-	aType = BormParticipantType Person ifTrue: [ 
-		^ OPBormEditorIcons personIcon ].
-	aType = BormParticipantType System ifTrue: [ 
-		^ OPBormEditorIcons bormSystemIcon ].
-	aType = BormParticipantType Organization ifTrue: [ 
-		^ OPBormEditorIcons organizationIcon ].
-	^ nil
-]
-
 { #category : 'layout' }
 BormParticipantShape >> adaptBoundsToInnerBounds: anInnerRectangle [
 	"Adapts participant shape extent and position with standard BORM margins."

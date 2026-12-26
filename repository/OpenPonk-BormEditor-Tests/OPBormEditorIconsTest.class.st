@@ -141,6 +141,17 @@ OPBormEditorIconsTest >> testMonochromeIconsAreRecognizedByThemeAdapter [
 ]
 
 { #category : 'tests' }
+OPBormEditorIconsTest >> testParticipantTypeIconForMapsAllTypesAndReturnsNilForUnknown [
+
+	self assert: (OPBormEditorIcons participantTypeIconFor: BormParticipantType Person) identicalTo: OPBormEditorIcons personIcon.
+	self assert: (OPBormEditorIcons participantTypeIconFor: BormParticipantType System) identicalTo: OPBormEditorIcons bormSystemIcon.
+	self
+		assert: (OPBormEditorIcons participantTypeIconFor: BormParticipantType Organization)
+		identicalTo: OPBormEditorIcons organizationIcon.
+	self assert: (OPBormEditorIcons participantTypeIconFor: #Unknown) identicalTo: nil
+]
+
+{ #category : 'tests' }
 OPBormEditorIconsTest >> testParticipantViewModelIconsHaveStandard16x16Extent [
 
 	{
