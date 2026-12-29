@@ -57,6 +57,22 @@ BormLangParserTest >> testCommunication2 [
 ]
 
 { #category : 'tests' }
+BormLangParserTest >> testCommunicationOutputOnly [
+
+	self parse: 'talk to "Org::a" and receive "y"' rule: #communication.
+	self assert: result receiver equals: 'Org::a'.
+	self assert: result dataFlows size equals: 1.
+	self assert: result dataFlows first name equals: 'y'.
+	self assert: result dataFlows first type equals: BormDataFlow outputType.
+
+	self parse: 'receive "y" from "Org::a"' rule: #communication.
+	self assert: result receiver equals: 'Org::a'.
+	self assert: result dataFlows size equals: 1.
+	self assert: result dataFlows first name equals: 'y'.
+	self assert: result dataFlows first type equals: BormDataFlow outputType
+]
+
+{ #category : 'tests' }
 BormLangParserTest >> testConstraint [
 
 	super testConstraint.
@@ -153,17 +169,41 @@ System "Server" {
 ]
 
 { #category : 'tests' }
-BormLangParserTest >> testParseStatementsAfterSyntaxFailureAndKeyNotFoundResetsCache [
+BormLangParserTest >> testParsePunctuationEmptyAndEscapedNames [
 
-	| bormParser failure recoveredFromSyntaxFailure recoveredFromKeyNotFound |
+	| parsedModel |
+	parsedModel := BormLangParser new parseStatements: 'Person "E-Shop (v2)" {
+	initial state ""
+		go to "Order? #1" if "x > 0 / ok"
+
+	activity "Order? #1"
+		talk to "He said \"hi\"::Handle (1)" and receive "ack/ok"
+}
+
+System "He said \"hi\"" {
+	activity "Handle (1)"
+}'.
+	self deny: parsedModel isPetitFailure description: 'Punctuation, empty, and escaped names must parse cleanly'.
+	self assert: (parsedModel participants collect: #name as: Array) equals: #( 'E-Shop (v2)' 'He said "hi"' ).
+	self assert: (parsedModel @ 'E-Shop (v2)::') outgoing first target identicalTo: parsedModel @ 'E-Shop (v2)::Order? #1'.
+	self assert: (parsedModel @ 'E-Shop (v2)::') outgoing first constraint name equals: 'x > 0 / ok'.
+	self assert: (parsedModel @ 'E-Shop (v2)::Order? #1') sent first receiver identicalTo: parsedModel @ 'He said "hi"::Handle (1)'.
+	self assert: (parsedModel @ 'E-Shop (v2)::Order? #1') sent first dataFlows first name equals: 'ack/ok'.
+	self assert: (parsedModel @ 'E-Shop (v2)::Order? #1') sent first dataFlows first type equals: BormDataFlow outputType
+]
+
+{ #category : 'tests' }
+BormLangParserTest >> testParseStatementsAfterSyntaxFailureAndSemanticFailureResetsCache [
+
+	| bormParser syntaxFailure recoveredFromSyntaxFailure semanticFailure recoveredFromSemanticFailure |
 	bormParser := BormLangParser new.
-	failure := bormParser parseStatements: 'Person "Broken" {
+	syntaxFailure := bormParser parseStatements: 'Person "Broken" {
 	activity "Order"
 		talk to "Missing::target"
 		go to "Later"
 	invalidStatement
 }'.
-	self assert: failure isPetitFailure description: 'Incomplete participant syntax must fail parsing'.
+	self assert: syntaxFailure isPetitFailure description: 'Incomplete participant syntax must fail parsing'.
 
 	recoveredFromSyntaxFailure := bormParser parseStatements: 'Organization "Clean" {
 	activity "Work"
@@ -172,19 +212,17 @@ BormLangParserTest >> testParseStatementsAfterSyntaxFailureAndKeyNotFoundResetsC
 	self assertEmpty: (recoveredFromSyntaxFailure @ 'Clean::Work') outgoing.
 	self assertEmpty: (recoveredFromSyntaxFailure @ 'Clean::Work') sent.
 
-	self
-		should: [
-				bormParser parseStatements: 'Person "Broken" {
+	semanticFailure := bormParser parseStatements: 'Person "Broken" {
 	activity "Order"
 		talk to "Missing::target"
-}' ]
-		raise: KeyNotFound.
+}'.
+	self assert: semanticFailure isPetitFailure description: 'Missing communication target must return a PetitParser failure'.
 
-	recoveredFromKeyNotFound := bormParser parseStatements: 'System "Recovered" {
+	recoveredFromSemanticFailure := bormParser parseStatements: 'System "Recovered" {
 	state "Ready"
 }'.
-	self assert: (recoveredFromKeyNotFound participants collect: #name as: Array) equals: #( 'Recovered' ).
-	self assert: (recoveredFromKeyNotFound @ 'Recovered::Ready') name equals: 'Ready'
+	self assert: (recoveredFromSemanticFailure participants collect: #name as: Array) equals: #( 'Recovered' ).
+	self assert: (recoveredFromSemanticFailure @ 'Recovered::Ready') name equals: 'Ready'
 ]
 
 { #category : 'tests' }
@@ -208,21 +246,9 @@ BormLangParserTest >> testParseStatementsInvalidSyntaxReturnsFailure [
 ]
 
 { #category : 'tests' }
-BormLangParserTest >> testParseStatementsMissingCommunicationTargetSignalsKeyNotFound [
-
-	self
-		should: [
-				BormLangParser new parseStatements: 'Person "Customer" {
-	activity "Order"
-		talk to "Missing::target"
-}' ]
-		raise: KeyNotFound
-]
-
-{ #category : 'tests' }
 BormLangParserTest >> testParseStatementsRepeatedCallsOnSameInstanceResetCache [
 
-	| bormParser firstModel emptyModel soloModel |
+	| bormParser firstModel emptyModel soloModel missingTargetFailure |
 	bormParser := BormLangParser new.
 	firstModel := bormParser parseStatements: 'Person "Customer" {
 	activity "Order" as "order"
@@ -248,13 +274,81 @@ System "Operator" {
 	self assertEmpty: (soloModel @ 'Solo::Work') sent.
 	self assertEmpty: (soloModel @ 'Solo::Work') received.
 
-	self
-		should: [
-				bormParser parseStatements: 'Person "Customer" {
+	missingTargetFailure := bormParser parseStatements: 'Person "Customer" {
 	activity "Order"
 		talk to "Operator::accept"
-}' ]
-		raise: KeyNotFound
+}'.
+	self
+		assert: missingTargetFailure isPetitFailure
+		description: 'Cache reset must prevent stale lookup of previous parse participants'
+]
+
+{ #category : 'tests' }
+BormLangParserTest >> testParseStatementsSemanticErrorsReturnPetitFailureWithPosition [
+
+	| bormParser badTransitionSource badTransitionFailure missingColonsSource missingColonsFailure missingParticipantSource missingParticipantFailure missingActivitySource missingActivityFailure commToStateSource commToStateFailure commFromStateSource commFromStateFailure |
+	bormParser := BormLangParser new.
+
+	badTransitionSource := 'Person "A" {
+	state "S1"
+		go to "NonExistent"
+}'.
+	badTransitionFailure := bormParser parseStatements: badTransitionSource.
+	self assert: badTransitionFailure isPetitFailure description: 'Unknown transition target must return a PetitParser failure'.
+	self assert: badTransitionFailure position equals: (badTransitionSource indexOfSubCollection: 'go to "NonExistent"') - 1.
+	self
+		assert: (badTransitionFailure message includesSubstring: 'NonExistent')
+		description: 'Failure message must identify missing transition target'.
+
+	missingColonsSource := 'Person "A" {
+	activity "A1"
+		talk to "MissingColons"
+}'.
+	missingColonsFailure := bormParser parseStatements: missingColonsSource.
+	self assert: missingColonsFailure isPetitFailure description: 'Communication without :: must return a PetitParser failure'.
+	self assert: missingColonsFailure position equals: (missingColonsSource indexOfSubCollection: 'talk to "MissingColons"') - 1.
+
+	missingParticipantSource := 'Person "A" {
+	activity "A1"
+		talk to "NoSuchP::A1"
+}'.
+	missingParticipantFailure := bormParser parseStatements: missingParticipantSource.
+	self
+		assert: missingParticipantFailure isPetitFailure
+		description: 'Communication to missing participant must return a PetitParser failure'.
+	self
+		assert: missingParticipantFailure position
+		equals: (missingParticipantSource indexOfSubCollection: 'talk to "NoSuchP::A1"') - 1.
+
+	missingActivitySource := 'Person "A" {
+	activity "A1"
+		talk to "A::NoSuchA"
+}'.
+	missingActivityFailure := bormParser parseStatements: missingActivitySource.
+	self assert: missingActivityFailure isPetitFailure description: 'Communication to missing node must return a PetitParser failure'.
+	self assert: missingActivityFailure position equals: (missingActivitySource indexOfSubCollection: 'talk to "A::NoSuchA"') - 1.
+
+	commToStateSource := 'Person "A" {
+	activity "A1"
+		talk to "B::S1"
+}
+Person "B" {
+	state "S1"
+}'.
+	commToStateFailure := bormParser parseStatements: commToStateSource.
+	self assert: commToStateFailure isPetitFailure description: 'Communication targeting a state must return a PetitParser failure'.
+	self assert: commToStateFailure position equals: (commToStateSource indexOfSubCollection: 'talk to "B::S1"') - 1.
+
+	commFromStateSource := 'Person "A" {
+	state "S1"
+		talk to "B::A1"
+}
+Person "B" {
+	activity "A1"
+}'.
+	commFromStateFailure := bormParser parseStatements: commFromStateSource.
+	self assert: commFromStateFailure isPetitFailure description: 'Communication sent from a state must return a PetitParser failure'.
+	self assert: commFromStateFailure position equals: (commFromStateSource indexOfSubCollection: 'talk to "B::A1"') - 1
 ]
 
 { #category : 'tests' }

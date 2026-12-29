@@ -71,8 +71,22 @@ BormLangGrammar >> activityStart [
 
 { #category : 'accessing' }
 BormLangGrammar >> communication [
-	^ (('talk to ' asParser , name) ==> [ :arr | { arr second . nil . nil } ])
-		/ (('send ' asParser , name , ' to ' asParser , name , (' and receive ' asParser , name) optional) ==> [ :arr | { arr fourth . arr second . arr fifth ifNotNil: [ arr fifth second ] } ])
+
+	^ 'talk to ' asParser , name , (' and receive ' asParser , name) optional ==> [ :arr |
+		  {
+			  arr second.
+			  nil.
+			  (arr third ifNotNil: [ :received | received second ]) } ]
+	  / ('receive ' asParser , name , ' from ' asParser , name ==> [ :arr |
+			   {
+				   arr fourth.
+				   nil.
+				   arr second } ])
+	  / ('send ' asParser , name , ' to ' asParser , name , (' and receive ' asParser , name) optional ==> [ :arr |
+			   {
+				   arr fourth.
+				   arr second.
+				   (arr fifth ifNotNil: [ :received | received second ]) } ])
 ]
 
 { #category : 'accessing' }
@@ -155,7 +169,9 @@ BormLangGrammar >> stateType [
 
 { #category : 'accessing' }
 BormLangGrammar >> string [
-	^ (#word asParser / Character space asParser / '::' asParser) plus flatten
+
+	^ ('\' asParser , ($" asParser / $\ asParser) ==> [ :pair | pair second ] / ($" asParser / #newline asParser) negate) star
+	  ==> [ :chars | String withAll: chars ]
 ]
 
 { #category : 'accessing' }

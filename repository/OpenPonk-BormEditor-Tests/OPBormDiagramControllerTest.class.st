@@ -25,6 +25,52 @@ OPBormDiagramControllerTest >> modelClass [
 ]
 
 { #category : 'tests' }
+OPBormDiagramControllerTest >> testAddParticipantAndNotePreserveExactBoundsAndPositionAcrossUndoRedo [
+
+	| project projectController bormModel openDiagram bormDiagramController participantController createdParticipant noteController createdNote |
+	project := OPProject named: 'BormPlacementTest'.
+	bormModel := BormORModel named: 'BormPlacementModel'.
+	project addModel: bormModel.
+	openDiagram := OPOpenPonkDiagram new
+		               modelElement: bormModel;
+		               yourself.
+	project addDiagram: openDiagram.
+	projectController := OPProjectController forProject: project.
+	bormDiagramController := OPBormDiagramController new
+		                         projectController: projectController;
+		                         model: bormModel;
+		                         diagramElement: openDiagram;
+		                         canvasPresenter: OPHeadlessCanvasPresenter new;
+		                         yourself.
+	projectController controllers add: bormDiagramController.
+	bormDiagramController showAllElements.
+
+	participantController := OPBormParticipantController new.
+	bormDiagramController addAsTargetFor: participantController onPosition: 200 @ 200.
+	createdParticipant := participantController model.
+	self assert: participantController diagramElement bounds position equals: 200 @ 200.
+	self assert: participantController diagramElement roassalShape position equals: 200 @ 200.
+
+	projectController undoManager undo.
+	projectController undoManager redo.
+	self
+		assert: (bormDiagramController controllerForModel: createdParticipant) diagramElement roassalShape position
+		equals: 200 @ 200.
+	self assert: (bormDiagramController controllerForModel: createdParticipant) diagramElement bounds position equals: 200 @ 200.
+
+	noteController := OPNoteController new.
+	bormDiagramController addAsTargetFor: noteController onPosition: 100 @ 100.
+	createdNote := noteController model.
+	self assert: noteController diagramElement bounds position equals: 100 @ 100.
+	self assert: noteController diagramElement roassalShape position equals: 100 @ 100.
+
+	projectController undoManager undo.
+	projectController undoManager redo.
+	self assert: (bormDiagramController controllerForModel: createdNote) diagramElement roassalShape position equals: 100 @ 100.
+	self assert: (bormDiagramController controllerForModel: createdNote) diagramElement bounds position equals: 100 @ 100
+]
+
+{ #category : 'tests' }
 OPBormDiagramControllerTest >> testControllerFactory [
 
 	self deny: controller controllerFactory identicalTo: nil.

@@ -35,6 +35,16 @@ BormLangGrammarTest >> testCommunication2 [
 ]
 
 { #category : 'tests' }
+BormLangGrammarTest >> testCommunicationOutputOnly [
+
+	self parse: 'talk to "Org::a" and receive "y"' rule: #communication.
+	self assert: result equals: #( 'Org::a' nil 'y' ).
+
+	self parse: 'receive "y" from "Org::a"' rule: #communication.
+	self assert: result equals: #( 'Org::a' nil 'y' )
+]
+
+{ #category : 'tests' }
 BormLangGrammarTest >> testConstraint [
 	self parse: '' rule: #constraint
 ]
@@ -195,10 +205,21 @@ Organization "Org" {
 
 { #category : 'tests' }
 BormLangGrammarTest >> testQuotedString [
+
 	self parse: '"quoted string"' rule: #name.
 	self assert: result equals: 'quoted string'.
+
+	self parse: '""' rule: #name.
+	self assert: result equals: ''.
+
+	self parse: '"E-Shop (v2)? / #1"' rule: #name.
+	self assert: result equals: 'E-Shop (v2)? / #1'.
+
+	self parse: '"He said \"hi\" \\ path"' rule: #name.
+	self assert: result equals: 'He said "hi" \ path'.
+
 	self fail: '''quoted string''' rule: #name.
-	self fail: '""' rule: #name
+	self fail: '"unclosed' rule: #name
 ]
 
 { #category : 'tests' }
@@ -234,9 +255,15 @@ BormLangGrammarTest >> testStateType [
 
 { #category : 'tests' }
 BormLangGrammarTest >> testString [
+
 	self parse: 'some string' rule: #string.
 	self assert: result equals: 'some string'.
-	self fail: '' rule: #string
+
+	self parse: '' rule: #string.
+	self assert: result equals: ''.
+
+	self parse: 'Order (v2) - approved?' rule: #string.
+	self assert: result equals: 'Order (v2) - approved?'
 ]
 
 { #category : 'tests' }

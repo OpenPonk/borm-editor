@@ -148,7 +148,15 @@ BormLangHighlighterTest >> testHighlightNameAndNamePair [
 	self assert: result value key inputValue equals: '"order"'.
 	self assert: result value value equals: expectedColor.
 
-	self fail: '""' rule: #name
+	self parse: '""' rule: #name.
+	self assert: result key inputValue equals: '""'.
+	self assert: result value equals: expectedColor.
+
+	self parse: '"E-Shop (v2)"' rule: #name.
+	self assert: result key inputValue equals: '"E-Shop (v2)"'.
+	self assert: result value equals: expectedColor.
+
+	self fail: '"unclosed' rule: #name
 ]
 
 { #category : 'tests' }

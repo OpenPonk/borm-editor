@@ -27,20 +27,16 @@ BormLangSerializer >> activityNode: anActivity [
 
 { #category : 'converting' }
 BormLangSerializer >> communication: aCommunication [
-	| to flows |
-	to := aCommunication receiver.
-	flows := aCommunication dataFlows.
 
-	^ flows isEmpty
-		ifTrue: [ 'talk to ' , (self name: to owner name , '::' , to name) ]
-		ifFalse:
-			[ 
-			'send ' , (self name: flows first name) , ' to '
-				, (self name: to owner name , '::' , to name)
-				,
-					(flows size > 1
-						ifTrue: [ ' and receive ' , (self name: flows second name) ]
-						ifFalse: [ '' ]) ]
+	| receiverName inputFlow outputFlow |
+	receiverName := self formattedReceiver: aCommunication receiver.
+	inputFlow := aCommunication dataFlows detect: #isInput ifNone: [ nil ].
+	outputFlow := aCommunication dataFlows detect: #isOutput ifNone: [ nil ].
+	^ String streamContents: [ :stream |
+			  self writeCommunicationInput: inputFlow to: receiverName on: stream.
+			  outputFlow ifNotNil: [
+					  stream nextPutAll: ' and receive '.
+					  stream nextPutAll: (self name: outputFlow name) ] ]
 ]
 
 { #category : 'converting' }
@@ -58,9 +54,24 @@ BormLangSerializer >> export: aModel [
 	^ self ormodel: aModel
 ]
 
+{ #category : 'private' }
+BormLangSerializer >> formattedReceiver: aReceiver [
+
+	^ self name: (String streamContents: [ :stream |
+				   stream nextPutAll: (aReceiver owner name ifNil: [ '' ]).
+				   stream nextPutAll: '::'.
+				   stream nextPutAll: (aReceiver name ifNil: [ '' ]) ])
+]
+
 { #category : 'converting' }
 BormLangSerializer >> name: aString [
-	^ '"' , aString , '"'
+
+	^ String streamContents: [ :stream |
+			  stream nextPut: $".
+			  (aString ifNil: [ '' ]) do: [ :eachCharacter |
+					  ('"\' includes: eachCharacter) ifTrue: [ stream nextPut: $\ ].
+					  stream nextPut: eachCharacter ].
+			  stream nextPut: $" ]
 ]
 
 { #category : 'accessing' }
@@ -141,4 +152,18 @@ BormLangSerializer >> transition: aTransition [
 { #category : 'converting' }
 BormLangSerializer >> transitions: aCollection [
 	^ (aCollection collect: [ :each | self tab , self tab , (self transition: each) ]) joinUsing: self newLine
+]
+
+{ #category : 'private' }
+BormLangSerializer >> writeCommunicationInput: inputFlow to: receiverName on: aStream [
+
+	inputFlow
+		ifNil: [
+				aStream nextPutAll: 'talk to '.
+				aStream nextPutAll: receiverName ]
+		ifNotNil: [
+				aStream nextPutAll: 'send '.
+				aStream nextPutAll: (self name: inputFlow name).
+				aStream nextPutAll: ' to '.
+				aStream nextPutAll: receiverName ]
 ]

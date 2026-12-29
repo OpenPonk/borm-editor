@@ -15,18 +15,6 @@ OPBormDiagramController class >> viewModelClass [
 	^ OPBormORViewModel
 ]
 
-{ #category : 'user interface' }
-OPBormDiagramController >> addAsTargetFor: aController [
-	self addAsTargetFor: aController onPosition: nil
-]
-
-{ #category : 'user interface' }
-OPBormDiagramController >> addAsTargetFor: aController onPosition: aPoint [
-	super addAsTargetFor: aController onPosition: aPoint.
-	aController diagramElement translateBy:
-		(aController diagramElement width / 2.5) @ (aController diagramElement height / 2.2)
-]
-
 { #category : 'connecting' }
 OPBormDiagramController >> canBeTargetFor: aController [
 	^ (super canBeTargetFor: aController)

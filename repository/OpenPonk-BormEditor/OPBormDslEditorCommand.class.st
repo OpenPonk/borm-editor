@@ -32,14 +32,22 @@ OPBormDslEditorCommand >> defaultMenuItemName [
 
 { #category : 'execution' }
 OPBormDslEditorCommand >> execute [
-	"Opens the BORM DSL editor on the active domain model."
+	"Opens or activates the BORM DSL editor for the active diagram."
 
-	^ (OPDslEditor newApplication: OPApplication current)
-		  parser: BormLangParser new;
-		  exporter: BormLangSerializer new;
-		  highlighter: BormLangHighlighter new;
-		  modelClass: BormORModel;
-		  model: self model;
-		  updateFromModel;
-		  open
+	| dslEditor |
+	dslEditor := OPDslEditor registry guiFor: self diagramController ifAbsentPut: [
+			             | newEditor |
+			             newEditor := (OPDslEditor newApplication: OPApplication current)
+				                          diagramController: self diagramController;
+				                          parser: BormLangParser new;
+				                          exporter: BormLangSerializer new;
+				                          highlighter: BormLangHighlighter new;
+				                          modelClass: BormORModel;
+				                          model: self model;
+				                          updateFromModel;
+				                          yourself.
+			             newEditor open.
+			             newEditor ].
+	dslEditor activate.
+	^ dslEditor window
 ]

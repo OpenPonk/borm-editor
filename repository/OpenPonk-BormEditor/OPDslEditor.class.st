@@ -14,7 +14,10 @@ Class {
 		'parser',
 		'exporter',
 		'modelClass',
-		'highlighter'
+		'highlighter',
+		'diagramController',
+		'applyButton',
+		'statusLabel'
 	],
 	#category : 'OpenPonk-BormEditor-Dsl',
 	#package : 'OpenPonk-BormEditor',
@@ -27,8 +30,32 @@ OPDslEditor class >> defaultLayout [
 	^ SpBoxLayout newTopToBottom
 		  add: #toolbar expand: false;
 		  add: #editor;
-		  add: #autoUpdate expand: false;
+		  add: #statusLabel expand: false;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 5;
+				   add: #applyButton;
+				   add: #autoUpdate;
+				   yourself)
+		  expand: false;
 		  yourself
+]
+
+{ #category : 'accessing' }
+OPDslEditor class >> registry [
+
+	^ OPBormDslEditorRegistry default
+]
+
+{ #category : 'windows' }
+OPDslEditor >> activate [
+
+	self withWindowDo: [ :activeWindow | activeWindow adapter ifNotNil: [ :windowAdapter | windowAdapter widget activate ] ]
+]
+
+{ #category : 'accessing - spec' }
+OPDslEditor >> applyButton [
+
+	^ applyButton
 ]
 
 { #category : 'accessing - spec' }
@@ -73,11 +100,62 @@ OPDslEditor >> buildToolbar: aMenu [
 							action: [ self openModelInWorkbench ] ] ]
 ]
 
+{ #category : 'private' }
+OPDslEditor >> clearClosedDiagramsIn: projectController excluding: openDiagrams trackingRemoved: removedElements [
+
+	(projectController project diagramsOf: model)
+		reject: [ :eachDiagram | openDiagrams includes: eachDiagram ]
+		thenDo: [ :eachClosedDiagram |
+				| staleElement |
+				[
+					staleElement := eachClosedDiagram ownedElements
+						                detect: [ :eachDiagramElement | eachDiagramElement isDiagramOnly not ]
+						                ifNone: [ nil ].
+					staleElement isNotNil ] whileTrue: [
+						staleElement modelElement ifNotNil: [ :eachModelElement | removedElements add: eachModelElement ].
+						staleElement remove ] ]
+]
+
+{ #category : 'private' }
+OPDslEditor >> clearOpenDiagramControllers: openDiagramControllers trackingDiagrams: openDiagrams andRemoved: removedElements [
+
+	openDiagramControllers do: [ :eachDiagramController |
+			| staleController |
+			eachDiagramController deselectAll.
+			eachDiagramController diagramElement ifExists: [ :activeDiagram | openDiagrams add: activeDiagram ].
+			[
+				staleController := eachDiagramController controllers
+					                   detect: [ :eachController | eachController diagramElement isDiagramOnly not ]
+					                   ifNone: [ nil ].
+				staleController isNotNil ] whileTrue: [
+					staleController model ifNotNil: [ :eachModelElement | removedElements add: eachModelElement ].
+					staleController removeControllerAndDiagramElement ].
+			eachDiagramController updateCanvas ]
+]
+
+{ #category : 'windows' }
+OPDslEditor >> close [
+
+	self withWindowDo: [ :activeWindow | activeWindow isOpen ifTrue: [ activeWindow close ] ]
+]
+
 { #category : 'initialization' }
 OPDslEditor >> connectPresenters [
 
 	super connectPresenters.
 	editor whenSubmitDo: [ :submittedText | self textUpdated: submittedText ]
+]
+
+{ #category : 'accessing' }
+OPDslEditor >> diagramController [
+
+	^ diagramController
+]
+
+{ #category : 'accessing' }
+OPDslEditor >> diagramController: aDiagramController [
+
+	diagramController := aDiagramController
 ]
 
 { #category : 'accessing - spec' }
@@ -99,6 +177,13 @@ OPDslEditor >> exporter [
 { #category : 'accessing' }
 OPDslEditor >> exporter: anExporter [
 	exporter := anExporter
+]
+
+{ #category : 'event handling' }
+OPDslEditor >> handleEditorClosed: anAnnouncement [
+
+	(diagramController isNotNil and: [ anAnnouncement editor == diagramController editor ]) ifFalse: [ ^ self ].
+	self close
 ]
 
 { #category : 'accessing - spec' }
@@ -135,11 +220,17 @@ OPDslEditor >> initializePresenters [
 	toolbar := self newMenuBar.
 	self buildToolbar: toolbar.
 	(editor := self newText) whenBuiltDo: [ :builtAdapter | builtAdapter widget withLineNumbers ].
+	statusLabel := self newLabel.
+	statusLabel label: ''.
+	(applyButton := self newButton)
+		label: 'Apply';
+		action: [ self updateModel ].
 	(autoUpdate := self newButton)
 		label: 'Refresh from Model';
 		action: [ self updateFromModel ].
 	self focusOrder
 		add: editor;
+		add: applyButton;
 		add: autoUpdate
 ]
 
@@ -147,11 +238,21 @@ OPDslEditor >> initializePresenters [
 OPDslEditor >> initializeWindow: aWindowPresenter [
 
 	super initializeWindow: aWindowPresenter.
-	OPDiagramTheme announcer unsubscribe: self.
+	self unsubscribeLifecycleAnnouncers.
 	OPDiagramTheme announcer weak when: OPThemeChanged send: #refreshTheme to: self.
+	(diagramController ifNotNil: [ :activeController | activeController workbenchAnnouncer ]) ifNotNil: [ :workbenchAnnouncer |
+		workbenchAnnouncer weak when: OPEditorClosed send: #handleEditorClosed: to: self ].
 	aWindowPresenter
 		title: self title;
-		whenClosedDo: [ OPDiagramTheme announcer unsubscribe: self ]
+		whenClosedDo: [
+				self unsubscribeLifecycleAnnouncers.
+				self class registry unregister: self ]
+]
+
+{ #category : 'testing' }
+OPDslEditor >> isOpen [
+
+	^ self hasWindow and: [ self window isOpen ]
 ]
 
 { #category : 'accessing' }
@@ -273,6 +374,36 @@ OPDslEditor >> saveToFile: aPath [
 	self updateModel
 ]
 
+{ #category : 'accessing - spec' }
+OPDslEditor >> statusLabel [
+
+	^ statusLabel
+]
+
+{ #category : 'private' }
+OPDslEditor >> synchronizeDiagramsRemovingElements: oldElements [
+
+	| projectController openDiagrams openDiagramControllers removedElements |
+	diagramController ifNil: [ ^ self ].
+	projectController := diagramController projectController.
+	projectController ifNil: [ ^ self ].
+
+	openDiagrams := IdentitySet new.
+	removedElements := IdentitySet withAll: oldElements.
+	openDiagramControllers := projectController controllers select: [ :eachController | eachController model == model ].
+	self clearOpenDiagramControllers: openDiagramControllers trackingDiagrams: openDiagrams andRemoved: removedElements.
+	self clearClosedDiagramsIn: projectController excluding: openDiagrams trackingRemoved: removedElements.
+	removedElements remove: model ifAbsent: [ ].
+	removedElements do: [ :eachRemovedElement | projectController viewModelRegistry removeViewModelFor: eachRemovedElement ].
+
+	(diagramController editor ifNotNil: [ :activeEditor | activeEditor workbench ]) ifNotNil: [ :activeWorkbench |
+		activeWorkbench projectTree refresh ].
+	openDiagramControllers do: [ :eachDiagramController |
+			eachDiagramController showAllElements.
+			eachDiagramController layouter defaultLayout ].
+	projectController undoManager clear
+]
+
 { #category : 'event handling' }
 OPDslEditor >> textUpdated: aString [
 	location ifNil: [ self updateModel ] ifNotNil: [ self saveToFile: location ]
@@ -289,12 +420,22 @@ OPDslEditor >> toolbar [
 	^ toolbar
 ]
 
+{ #category : 'private' }
+OPDslEditor >> unsubscribeLifecycleAnnouncers [
+
+	OPDiagramTheme announcer unsubscribe: self.
+	(diagramController ifNotNil: [ :activeController | activeController workbenchAnnouncer ]) ifNotNil: [ :workbenchAnnouncer |
+		workbenchAnnouncer unsubscribe: self ]
+]
+
 { #category : 'event handling' }
 OPDslEditor >> updateFromModel [
+
 	| text |
 	model ifNil: [ ^ self ].
 	text := (self exporter export: model) asText.
 	self highlight: text.
+	statusLabel label: ''.
 	editor text: text
 ]
 
@@ -308,14 +449,19 @@ OPDslEditor >> updateModel [
 	statements := self parser parseStatements: text asString.
 	statements isPetitFailure
 		ifTrue: [
+				statusLabel label: statements message.
 				text ifNotEmpty: [
 						| errorPosition |
 						errorPosition := statements position + 1 min: text size.
 						text asString lineIndicesDo: [ :start :endWithoutDelimiters :end |
 							(errorPosition between: start and: end) ifTrue: [ text makeColor: self errorColor from: start to: end ] ] ] ]
 		ifFalse: [
+				| oldElements |
+				oldElements := parser replacedElementsOf: model.
 				parser replaceModel: model withStatements: statements.
+				self synchronizeDiagramsRemovingElements: oldElements.
 				self highlight: text.
+				statusLabel label: ''.
 				model announcer announce: (OPModelContentReplaced model: model) ].
 	editor text: text
 ]

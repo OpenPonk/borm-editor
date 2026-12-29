@@ -48,10 +48,189 @@ OPDslEditorTest >> tearDown [
 			self currentWorld submorphs
 				select: [ :eachMorph | eachMorph isSystemWindow and: [ (existingWindows includes: eachMorph) not ] ]
 				thenDo: [ :eachWindow | eachWindow delete ] ].
+	OPBormDslEditorRegistry default pruneClosedGuis.
 	dslEditor := nil.
 	memoryFileSystem := nil.
 	existingWindows := nil.
 	super tearDown
+]
+
+{ #category : 'tests' }
+OPDslEditorTest >> testApplyButtonRebuildsOpenAndClosedDiagramsCleansViewModelsRefreshesTreeAndClearsUndo [
+
+	| project bormModel openDiagram closedDiagram closedParticipantShape projectController diagramController mockEditor mockWorkbench mockProjectTree treeRefreshCount oldParticipant oldState oldActivity oldTargetParticipant oldTargetActivity oldTransition oldTransitionConstraint oldCommunication oldDataFlow oldCommConstraint announcedEvents detachedEditor |
+	project := OPProject named: 'DslSyncTest'.
+	bormModel := BormORModel named: 'DslSyncModel'.
+	oldParticipant := BormParticipant named: 'Legacy'.
+	oldState := BormState named: 'OldState'.
+	oldActivity := BormActivity named: 'OldActivity'.
+	oldParticipant addAll: {
+			oldState.
+			oldActivity }.
+	oldTargetParticipant := BormParticipant named: 'LegacyPartner'.
+	oldTargetActivity := BormActivity named: 'OldReceive'.
+	oldTargetParticipant add: oldTargetActivity.
+	bormModel addAll: {
+			oldParticipant.
+			oldTargetParticipant }.
+
+	oldTransition := BormFactory transitionFrom: oldState to: oldActivity.
+	oldTransitionConstraint := BormConstraint named: 'oldGuard'.
+	oldTransition constraint: oldTransitionConstraint.
+	oldCommunication := BormFactory communicationFrom: oldActivity to: oldTargetActivity.
+	oldDataFlow := oldCommunication addDataFlowNamed: 'oldPayload'.
+	oldCommConstraint := BormConstraint named: 'oldCommGuard'.
+	oldCommunication constraint: oldCommConstraint.
+	project addModel: bormModel.
+
+	openDiagram := OPOpenPonkDiagram new
+		               modelElement: bormModel;
+		               yourself.
+	closedDiagram := OPOpenPonkDiagram new
+		                 modelElement: bormModel;
+		                 yourself.
+	closedParticipantShape := BormParticipantShape new
+		                          modelElement: oldParticipant;
+		                          owningElement: closedDiagram;
+		                          yourself.
+	closedDiagram ownedElements add: closedParticipantShape.
+	project addDiagram: openDiagram.
+	project addDiagram: closedDiagram.
+
+	projectController := OPProjectController forProject: project.
+	treeRefreshCount := 0.
+	mockProjectTree := Mock new.
+	mockProjectTree stub refresh will: [ treeRefreshCount := treeRefreshCount + 1 ].
+	mockWorkbench := Mock new.
+	mockWorkbench stub projectTree willReturn: mockProjectTree.
+	mockWorkbench stub announcer willReturn: Announcer new.
+	mockEditor := Mock new.
+	mockEditor stub workbench willReturn: mockWorkbench.
+
+	diagramController := OPBormDiagramController new
+		                     projectController: projectController;
+		                     editor: mockEditor;
+		                     model: bormModel;
+		                     diagramElement: openDiagram;
+		                     canvasPresenter: OPHeadlessCanvasPresenter new;
+		                     yourself.
+	projectController controllers add: diagramController.
+	diagramController showAllElements.
+	{
+		oldParticipant.
+		oldState.
+		oldActivity.
+		oldTransition.
+		oldTransitionConstraint.
+		oldCommunication.
+		oldDataFlow.
+		oldCommConstraint } do: [ :eachElement | projectController viewModelRegistry viewModelFor: eachElement ].
+
+	diagramController addAsTargetFor: OPBormParticipantController new onPosition: 50 @ 50.
+	self assert: projectController undoManager canUndo description: 'Undo history must be non-empty before DSL Apply'.
+
+	announcedEvents := OrderedCollection new.
+	bormModel announcer when: OPModelContentReplaced do: [ :eachEvent | announcedEvents add: eachEvent ] for: self.
+
+	dslEditor := self newConfiguredEditor
+		             diagramController: diagramController;
+		             model: bormModel;
+		             yourself.
+	self assert: dslEditor diagramController identicalTo: diagramController.
+	self assert: dslEditor applyButton label equals: 'Apply'.
+	dslEditor editor text: 'Person "Borrower" {
+	initial state "Applied"
+}
+
+Person "Auditor" {
+	activity "Review"
+}'.
+	dslEditor applyButton click.
+
+	self assert: (bormModel participants collect: #name as: Array) equals: #( 'Borrower' 'Auditor' ).
+	self assert: announcedEvents size equals: 1.
+	self assert: treeRefreshCount equals: 1.
+	self deny: projectController undoManager canUndo description: 'Undo manager must be cleared after DSL model replacement'.
+	{
+		oldParticipant.
+		oldState.
+		oldActivity.
+		oldTransition.
+		oldTransitionConstraint.
+		oldCommunication.
+		oldDataFlow.
+		oldCommConstraint } do: [ :eachRemovedElement |
+			self
+				deny: (projectController viewModelRegistry hasViewModelFor: eachRemovedElement)
+				description: 'Replaced element ViewModel must be removed from registry' ].
+	self
+		assert: (diagramController hasControllerForModel: bormModel @ 'Borrower')
+		description: 'Open diagram must render new Borrower participant'.
+	self
+		assert: (diagramController hasControllerForModel: bormModel @ 'Auditor::Review')
+		description: 'Open diagram must render new Auditor activity'.
+	self
+		deny: (diagramController hasControllerForModel: oldParticipant)
+		description: 'Open diagram must remove stale controller for deleted participant'.
+	self assertEmpty: (closedDiagram ownedElements reject: #isDiagramOnly).
+
+	detachedEditor := self newConfiguredEditor
+		                  diagramController: OPBormDiagramController new;
+		                  model: (BormORModel named: 'Detached');
+		                  yourself.
+	detachedEditor editor text: 'Person "Solo" {
+}'.
+	detachedEditor applyButton click.
+	self assert: (detachedEditor model participants collect: #name as: Array) equals: #( 'Solo' )
+]
+
+{ #category : 'tests' }
+OPDslEditorTest >> testDslEditorRegistryDeduplicatesAndClosesOnEditorClosed [
+
+	| project bormModel openDiagram projectController workbenchAnnouncer mockWorkbench mockEditor otherEditor diagramController command firstWindow secondWindow |
+	project := OPProject named: 'DslLifecycleTest'.
+	bormModel := OPBormExamples exampleDataFlows.
+	project addModel: bormModel.
+	openDiagram := OPOpenPonkDiagram new
+		               modelElement: bormModel;
+		               yourself.
+	project addDiagram: openDiagram.
+	projectController := OPProjectController forProject: project.
+	workbenchAnnouncer := Announcer new.
+	mockWorkbench := Mock new.
+	mockWorkbench stub announcer willReturn: workbenchAnnouncer.
+	mockEditor := Mock new.
+	mockEditor stub workbench willReturn: mockWorkbench.
+	otherEditor := Mock new.
+
+	diagramController := OPBormDiagramController new
+		                     projectController: projectController;
+		                     editor: mockEditor;
+		                     workbenchAnnouncer: workbenchAnnouncer;
+		                     model: bormModel;
+		                     diagramElement: openDiagram;
+		                     canvasPresenter: OPHeadlessCanvasPresenter new;
+		                     yourself.
+	mockEditor stub diagramController willReturn: diagramController.
+
+	command := OPBormDslEditorCommand new.
+	command instVarNamed: #editor put: mockEditor.
+	firstWindow := command execute.
+	[
+		secondWindow := command execute.
+		self assert: secondWindow identicalTo: firstWindow.
+		self assert: firstWindow isOpen description: 'DSL editor window must be open after command execution'.
+
+		workbenchAnnouncer announce: (OPEditorClosed new
+				 editor: otherEditor;
+				 yourself).
+		self assert: firstWindow isOpen description: 'Closing an unrelated editor must not close this DSL editor'.
+
+		workbenchAnnouncer announce: (OPEditorClosed new
+				 editor: mockEditor;
+				 yourself).
+		self deny: firstWindow isOpen description: 'Closing the bound editor must close its DSL editor window' ] ensure: [
+		(firstWindow isNotNil and: [ firstWindow isOpen ]) ifTrue: [ firstWindow close ] ]
 ]
 
 { #category : 'tests' }
@@ -364,6 +543,46 @@ OPDslEditorTest >> testUpdateModelColorsInvalidLineRedOnSingleMiddleAndLastLineW
 	dslEditor updateModel.
 	self denyCollection: (self colorsAt: 1 in: dslEditor editor text) includesAny: { expectedErrorColor }.
 	self assertCollection: (self colorsAt: lastLineSource size in: dslEditor editor text) includesAll: { expectedErrorColor }
+]
+
+{ #category : 'tests' }
+OPDslEditorTest >> testUpdateModelHighlightsSemanticErrorLineAndShowsStatusMessageWithoutReplacingModel [
+
+	| targetModel announcedEvents expectedErrorColor badSource validSource |
+	dslEditor := self newConfiguredEditor.
+	expectedErrorColor := dslEditor errorColor.
+	targetModel := BormORModel named: 'Existing'.
+	targetModel add: (BormParticipant named: 'Original').
+	dslEditor model: targetModel.
+
+	announcedEvents := OrderedCollection new.
+	targetModel announcer when: OPModelContentReplaced do: [ :eachEvent | announcedEvents add: eachEvent ] for: self.
+
+	badSource := 'Person "Customer" {
+	state "Start"
+		go to "MissingTarget"
+}'.
+	dslEditor editor text: badSource.
+	dslEditor updateModel.
+
+	self assert: (targetModel participants collect: #name as: Array) equals: #( 'Original' ).
+	self assertEmpty: announcedEvents.
+	self denyCollection: (self colorsAt: 1 in: dslEditor editor text) includesAny: { expectedErrorColor }.
+	self
+		assertCollection: (self colorsAt: (badSource indexOfSubCollection: 'go to "MissingTarget"') in: dslEditor editor text)
+		includesAll: { expectedErrorColor }.
+	self
+		assert: (dslEditor statusLabel label includesSubstring: 'MissingTarget')
+		description: 'Status label must explain the unresolved target error'.
+
+	validSource := 'Person "Customer" {
+	state "Start"
+}'.
+	dslEditor editor text: validSource.
+	dslEditor updateModel.
+	self assert: (targetModel participants collect: #name as: Array) equals: #( 'Customer' ).
+	self assert: announcedEvents size equals: 1.
+	self assert: dslEditor statusLabel label equals: ''
 ]
 
 { #category : 'tests' }
