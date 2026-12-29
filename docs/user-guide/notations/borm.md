@@ -25,7 +25,8 @@ The **Borm OR Diagram** (Business Object Relation Modeling — Object Relation d
   - Editing the model (or applying changes from the **DSL Editor**) reloads the simulation automatically before stepping; editing after stepping pauses playback and shows a **Reload** banner until you click **Reload** or **Reset**.
 - **BormLang DSL Editor:**
   - Click **Model → DSL Editor** to view and edit the current BORM model as text using the BormLang syntax.
-  - The editor toolbar provides **New**, **Save**, **Save as...**, **Open**, **Open Editor** (opens the parsed model in a workbench), and **Refresh from Model** (updates the text from the diagram).
+  - Edit the textual definition and click **Apply** (or press `Ctrl+S`) to parse the BormLang text, replace the model contents, and rebuild and lay out the diagram; syntax or reference errors highlight the offending line in red and display the reason below the editor without modifying the model.
+  - Click **Refresh from Model** to regenerate the DSL text from the current diagram, or use the toolbar actions (**New**, **Save**, **Save as...**, **Open**, **Open Editor**) to work with standalone `.txt` files.
 
 For general canvas controls, waypoints, and exporting diagrams as PNG/SVG/PDF, see [Working with Diagrams](../working-with-diagrams.md) and [Saving and Exporting](../saving-and-exporting.md).
 
